@@ -10,7 +10,7 @@
 | 항목 | 내용 |
 |------|------|
 | 목적 | 지역마다 다른 재활용 배출 요령·일정을 한 곳에서 조회 |
-| 개발 기간 | 2025년 겨울방학 |
+| 개발 기간 | 2025 12~ 2026 03 |
 | 리팩토링 기간 | 2026.06.19~ |
 | 형태 | 개인 풀스택 프로젝트 |
 | GitHub | [RecycleMap_backend](https://github.com/jaewon3640/RecycleMap_backend) · [RecycleMap_frontend](https://github.com/jaewon3640/RecycleMap_frontend) |
