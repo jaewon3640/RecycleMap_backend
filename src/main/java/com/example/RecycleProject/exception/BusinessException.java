@@ -1,22 +1,30 @@
 package com.example.RecycleProject.exception;
 
-// 비즈니스 로직 위반 시 던지는 최상위 예외
+import lombok.Getter;
+
+// 비즈니스 로직 위반 시 던지는 최상위 예외. HTTP 상태·응답 code 는 ErrorCode 가 결정한다.
+@Getter
 public abstract class BusinessException extends RuntimeException {
-    public BusinessException(String message) {
-        super(message);
+
+    private final ErrorCode errorCode;
+
+    protected BusinessException(ErrorCode errorCode) {
+        super(errorCode.getDefaultMessage());
+        this.errorCode = errorCode;
     }
 
-    public BusinessException() {
-        super();
+    protected BusinessException(ErrorCode errorCode, String message) {
+        super(message != null ? message : errorCode.getDefaultMessage());
+        this.errorCode = errorCode;
     }
 
-    public BusinessException(String message, Throwable cause) {
-        super(message, cause);
+    protected BusinessException(ErrorCode errorCode, String message, Throwable cause) {
+        super(message != null ? message : errorCode.getDefaultMessage(), cause);
+        this.errorCode = errorCode;
     }
 
-    public BusinessException(Throwable cause) {
-        super(cause);
+    protected BusinessException(ErrorCode errorCode, Throwable cause) {
+        super(errorCode.getDefaultMessage(), cause);
+        this.errorCode = errorCode;
     }
-
 }
-

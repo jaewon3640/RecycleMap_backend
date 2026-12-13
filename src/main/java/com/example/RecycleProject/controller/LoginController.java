@@ -12,7 +12,8 @@ import com.example.RecycleProject.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.http.HttpStatus;
+import com.example.RecycleProject.exception.ApiException;
+import com.example.RecycleProject.exception.ErrorCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -37,7 +38,7 @@ public class LoginController {
         // 비밀번호 확인 로직
 
         if (!request.getPassword().equals(request.getPasswordCheck())) {
-            return ResponseEntity.badRequest().body("비밀번호가 일치하지 않습니다.");
+            throw new ApiException(ErrorCode.PASSWORD_MISMATCH); // 400 {code, message}
         }
 
         userService.join(request);
@@ -122,13 +123,12 @@ public class LoginController {
         4. 새 Access Token 발급 (refresh 는 회전하지 않고 기존 것 유지)
      */
     @PostMapping("/refresh")
-    public ResponseEntity<?> refresh(@RequestBody @Valid RefreshRequest request) {
+    public ResponseEntity<TokenResponse> refresh(@RequestBody @Valid RefreshRequest request) {
         String refreshToken = request.getRefreshToken();
 
         // 1. 서명/만료 검증 — 만료되었거나 위조면 재발급 불가
         if (!jwtTokenProvider.isValid(refreshToken)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body("유효하지 않은 refresh 토큰입니다. 다시 로그인해주세요.");
+            throw new ApiException(ErrorCode.INVALID_REFRESH_TOKEN); // 401
         }
 
         Long userId = jwtTokenProvider.getUserId(refreshToken);
@@ -137,16 +137,14 @@ public class LoginController {
         //    TTL 10초로 데드락 방지. 락 값은 요청별 UUID(소유자 표시).
         Optional<String> lockToken = refreshLock.tryLock(userId);
         if (lockToken.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body("토큰 재발급이 이미 진행 중입니다. 잠시 후 다시 시도해주세요.");
+            throw new ApiException(ErrorCode.REFRESH_IN_PROGRESS); // 409
         }
 
         try {
             // 3. 서버 보관본과 대조 — 로그아웃(삭제)되었거나 교체된 토큰이면 거부
             Object stored = redisTemplate.opsForValue().get(RedisKeys.refresh(userId));
             if (stored == null || !stored.equals(refreshToken)) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                        .body("만료되었거나 무효화된 세션입니다. 다시 로그인해주세요.");
+                throw new ApiException(ErrorCode.REFRESH_SESSION_EXPIRED); // 401 (finally 에서 락은 해제된다)
             }
 
             // 4. 새 Access Token 발급 (refresh 는 그대로 유지)
