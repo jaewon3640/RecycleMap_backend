@@ -132,6 +132,20 @@ redisTemplate.delete("refresh:" + resolvedUserId);
 - 프로덕션용 `docker-compose.prod.yml` 은 Docker Hub 이미지 Pull 방식으로 EC2 빌드 제거
 - `.env` + `.gitignore` 조합으로 비밀값 커밋 방지
 
+### 4-6. 로컬 실행 / 환경 변수
+
+`application.yaml` 에는 비밀값이 없습니다. 아래 환경 변수가 없으면 앱이 기동 단계에서 실패합니다(기본값 없음).
+
+| 변수 | 설명 |
+|---|---|
+| `JWT_SECRET` | JWT 서명 키 (32바이트 이상, 예: `openssl rand -hex 32`) |
+| `SPRING_DATASOURCE_USERNAME` | DB 사용자 |
+| `SPRING_DATASOURCE_PASSWORD` | DB 비밀번호 |
+| `SPRING_DATASOURCE_URL` | (선택) 기본값 `jdbc:mysql://localhost:3306/recycle_db?...` |
+
+- 운영(EC2): `.env.example` 을 복사해 `.env` 를 만들고 실제 값으로 채웁니다 (`GRAFANA_PASSWORD` 포함).
+- 테스트: `src/test/resources/application.yaml` 에 테스트 전용 키가 있어 `JWT_SECRET` 없이 `./gradlew test` 가 동작합니다. DB 계정은 `SPRING_DATASOURCE_*` 로 덮어쓸 수 있습니다.
+
 ---
 
 ## 5. 성능 최적화 — 측정 기반 Deep 분석

@@ -1,7 +1,6 @@
 package com.example.RecycleProject.domain;
 
 import com.example.RecycleProject.ENUM.Category;
-import com.example.RecycleProject.exception.RegionNotFoundException;
 import com.example.RecycleProject.exception.ScheduleException;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -41,11 +40,12 @@ public class DisposalSchedule { // 배출일정
     public static DisposalSchedule createSchedule
             (Region region, Category category, String disposal_day, String disposal_time) {
         if (region == null) {
-            throw new RegionNotFoundException("배출요일은 필수 입력값 입니다.");
+            // 입력 누락이므로 404(RegionNotFound)가 아니라 400
+            throw new ScheduleException("지역은 필수 입력값 입니다.");
         }
 
         if (category == null) {
-            throw new ScheduleException("배출 요일은 필수 입력값 입니다");
+            throw new ScheduleException("카테고리는 필수 입력값 입니다");
         }
         DisposalSchedule schedule = new DisposalSchedule();
 

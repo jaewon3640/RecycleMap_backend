@@ -7,6 +7,8 @@ import com.example.RecycleProject.Repository.UserRepository;
 import com.example.RecycleProject.domain.Region;
 import com.example.RecycleProject.ENUM.Role;
 import com.example.RecycleProject.domain.User;
+import com.example.RecycleProject.exception.DuplicateEmailException;
+import com.example.RecycleProject.exception.InvalidCredentialsException;
 import com.example.RecycleProject.exception.UserNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -51,19 +53,20 @@ public class UserService {
 
      */
     public User login(LoginRequest request) {
+        // 없는 이메일·틀린 비밀번호를 같은 401 메시지로 응답해 가입 여부를 노출하지 않는다
         User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new UserNotFoundException("존재하지 않는 회원입니다."));
+                .orElseThrow(InvalidCredentialsException::new);
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new UserNotFoundException("비밀번호가 일치하지 않습니다.");
+            throw new InvalidCredentialsException();
         }
         return user;
     }
 
-    // 중복이면 예외로 막기
+    // 중복이면 예외로 막기 (409)
     private void validateDuplicate(String email) {
         if (userRepository.existsByEmail(email)) {
-            throw new UserNotFoundException("이미 존재하는 이메일입니다.");
+            throw new DuplicateEmailException();
         }
     }
 

@@ -19,7 +19,7 @@ public final class RedisKeys {
     /** blacklist:{accessToken} = "logout" (TTL = 남은 만료초) */
     public static final String BLACKLIST_PREFIX = "blacklist:";
 
-    /** refresh_lock:{userId} = "1" (TTL 짧게) - 동시 refresh 중복 방지(SETNX) */
+    /** refresh_lock:{userId} = 요청별 UUID (TTL 10s) - 동시 refresh 중복 방지(SETNX), 해제는 소유자만(Lua) */
     public static final String REFRESH_LOCK_PREFIX = "refresh_lock:";
 
     public static String refresh(Long userId) {
