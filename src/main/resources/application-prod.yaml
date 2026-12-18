@@ -1,13 +1,18 @@
 spring:
+  # 운영: 스키마 V__ + 기준 데이터 R__reference_data 만. 데모 데이터(db/demo)는 절대 넣지 않는다.
+  # 기존 EC2 DB 첫 기동: flyway_schema_history 가 없으므로 version 1 로 baseline → V1 은 건너뛰고 R__ 만 실행.
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    baseline-version: 1
+    locations: classpath:db/migration
   sql:
     init:
-      mode: never         # 재시작 시 seed 재로드/TRUNCATE 방지 (운영). 측정 시에만 임시로 always 사용
-      encoding: UTF-8      # classpath seed 를 UTF-8 로 읽음 (한글 깨짐/Data too long 방지)
-      data-locations: classpath:seed_data.sql
+      mode: never         # seed 는 Flyway 로 이전. SPRING_SQL_INIT_MODE=always 토글 더 이상 불필요
   jpa:
     show-sql: false        # 운영에선 SQL 로그 끔(측정 시에만 true) — 디스크 로그 폭증 방지
     hibernate:
-      ddl-auto: update   # 최초 배포 후 validate로 변경 권장
+      ddl-auto: validate   # 스키마는 Flyway 만 바꾼다. 엔티티와 DB 가 어긋나면 기동 실패
     properties:
       hibernate:
         format_sql: false  # 운영(측정 시에만 true)

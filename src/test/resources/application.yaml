@@ -14,15 +14,20 @@ spring:
     password: ${SPRING_DATASOURCE_PASSWORD:1234}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
+  # 테스트도 운영과 같은 경로: Flyway(V1 + R__reference_data)로 스키마·기준 데이터 → Hibernate validate.
+  # 데모 데이터(db/demo)는 넣지 않는다. 테스트는 @Transactional 롤백이라 스키마를 지우지 않아도 된다.
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+
   sql:
     init:
-      mode: always
-      data-locations: classpath:seed_data.sql
+      mode: never
 
   jpa:
     hibernate:
-      ddl-auto: create-drop
-    defer-datasource-initialization: true
+      ddl-auto: validate
     properties:
       hibernate:
         format_sql: false
