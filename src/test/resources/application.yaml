@@ -18,6 +18,7 @@ spring:
   sql:
     init:
       mode: always
+      encoding: UTF-8   # Windows(MS949) 기본 인코딩에서 한글 seed 가 깨져 Data too long 이 나는 것 방지
       data-locations: classpath:seed_data.sql
 
   jpa:

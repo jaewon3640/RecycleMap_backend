@@ -5,6 +5,7 @@ import com.example.RecycleProject.DTO.JwtDTO;
 import com.example.RecycleProject.DTO.LoginRequest;
 import com.example.RecycleProject.DTO.RefreshRequest;
 import com.example.RecycleProject.JWT.JwtTokenProvider;
+import com.example.RecycleProject.JWT.RefreshLock;
 import com.example.RecycleProject.constants.RedisKeys;
 import com.example.RecycleProject.domain.User;
 import com.example.RecycleProject.service.UserService;
@@ -17,6 +18,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Duration;
+import java.util.Optional;
 
 import static com.example.RecycleProject.DTO.JwtDTO.*;
 
@@ -27,6 +29,7 @@ public class LoginController {
     private final UserService userService;
     private final JwtTokenProvider jwtTokenProvider;
     private final RedisTemplate<String, Object> redisTemplate;
+    private final RefreshLock refreshLock;
 
 
     @PostMapping("/signup")
@@ -131,11 +134,9 @@ public class LoginController {
         Long userId = jwtTokenProvider.getUserId(refreshToken);
 
         // 2. SETNX 락 — 프론트 큐(isRefreshing)가 1차 직렬화, 서버에서 2차 방어.
-        //    TTL 10초로 데드락 방지(작업은 finally 에서 즉시 해제).
-        String lockKey = RedisKeys.refreshLock(userId);
-        Boolean acquired = redisTemplate.opsForValue()
-                .setIfAbsent(lockKey, "1", Duration.ofSeconds(10));
-        if (Boolean.FALSE.equals(acquired)) {
+        //    TTL 10초로 데드락 방지. 락 값은 요청별 UUID(소유자 표시).
+        Optional<String> lockToken = refreshLock.tryLock(userId);
+        if (lockToken.isEmpty()) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body("토큰 재발급이 이미 진행 중입니다. 잠시 후 다시 시도해주세요.");
         }
@@ -160,8 +161,8 @@ public class LoginController {
                     .build();
             return ResponseEntity.ok(response);
         } finally {
-            // 5. 락 해제 — 작업 완료 즉시 풀어 다음 갱신 허용
-            redisTemplate.delete(lockKey);
+            // 5. 락 해제 — 내 UUID 일 때만 지운다(Lua). TTL 이 지나 다른 요청이 잡은 락은 건드리지 않는다.
+            refreshLock.unlock(userId, lockToken.get());
         }
     }
 
