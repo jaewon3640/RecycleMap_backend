@@ -630,11 +630,10 @@ INSERT INTO seed_trash_detail (region_id, category, item_name, disposal_method, 
 --    seed 번호 → (city, district, dong) → 이 DB 의 region_id
 -- ============================================================
 
--- region: 이미 있으면 그대로(바꿀 컬럼이 자연키뿐이라 no-op)
+-- region: 이미 있으면 그대로(바꿀 컬럼이 자연키뿐이라 no-op).
+-- 빈 DB 에서는 seed 순서대로 region_id 1~9 가 매겨진다(파생 테이블 안 ORDER BY 는 무시될 수 있어 바깥에 둔다).
 INSERT INTO region (city, district, dong)
-SELECT * FROM (
-    SELECT s.city, s.district, s.dong FROM seed_region s ORDER BY s.seed_no
-) AS src
+SELECT s.city, s.district, s.dong FROM seed_region s ORDER BY s.seed_no
 ON DUPLICATE KEY UPDATE city = region.city;
 
 -- disposal_schedule: (region_id, category) 가 있으면 요일·시간을 이 파일 값으로 맞춘다

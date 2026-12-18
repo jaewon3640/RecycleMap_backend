@@ -1,20 +1,20 @@
 package com.example.RecycleProject.exception;
 
-// 지역을 찾을 수 없을 때 (이미지의 NotEnoughStockException과 같은 위상)
+// 지역을 찾을 수 없을 때
 public class RegionNotFoundException extends BusinessException {
     public RegionNotFoundException() {
-        super("해당 지역 정보를 찾을 수 없습니다.");
+        super(ErrorCode.REGION_NOT_FOUND);
     }
 
     public RegionNotFoundException(String message, Throwable cause) {
-        super(message, cause);
+        super(ErrorCode.REGION_NOT_FOUND, message, cause);
     }
 
     public RegionNotFoundException(Throwable cause) {
-        super(cause);
+        super(ErrorCode.REGION_NOT_FOUND, cause);
     }
 
     public RegionNotFoundException(String message) {
-        super(message);
+        super(ErrorCode.REGION_NOT_FOUND, message);
     }
 }

@@ -1,19 +1,19 @@
 package com.example.RecycleProject.exception;
 
-public class TrashDetailNotFoundException extends BusinessException{
+public class TrashDetailNotFoundException extends BusinessException {
     public TrashDetailNotFoundException(String message) {
-        super(message);
+        super(ErrorCode.TRASH_DETAIL_NOT_FOUND, message);
     }
 
     public TrashDetailNotFoundException() {
-        super();
+        super(ErrorCode.TRASH_DETAIL_NOT_FOUND);
     }
 
     public TrashDetailNotFoundException(String message, Throwable cause) {
-        super(message, cause);
+        super(ErrorCode.TRASH_DETAIL_NOT_FOUND, message, cause);
     }
 
     public TrashDetailNotFoundException(Throwable cause) {
-        super(cause);
+        super(ErrorCode.TRASH_DETAIL_NOT_FOUND, cause);
     }
 }

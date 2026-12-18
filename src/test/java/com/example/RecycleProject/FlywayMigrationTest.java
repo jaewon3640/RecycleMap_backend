@@ -3,6 +3,7 @@ package com.example.RecycleProject;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -60,11 +61,18 @@ class FlywayMigrationTest {
     }
 
     @Test
-    @DisplayName("데모 데이터(db/demo)는 테스트·운영 경로에 들어가지 않는다")
-    void demoDataNotLoaded() {
+    @DisplayName("데모 데이터는 로컬/테스트에만 들어가고, prod 프로파일의 Flyway 경로에는 db/demo 가 없다")
+    void demoDataOnlyOutsideProd() throws Exception {
         Integer admin = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM `user` WHERE email = 'admin@recycle.com'", Integer.class);
-        assertThat(admin).isZero();
+        assertThat(admin).isEqualTo(1); // 데모 스크립트가 멱등이라 여러 번 떠도 1명
+
+        var prod = new YamlPropertySourceLoader()
+                .load("prod", new ClassPathResource("application-prod.yaml")).get(0);
+        assertThat(String.valueOf(prod.getProperty("spring.flyway.locations")))
+                .isEqualTo("classpath:db/migration");
+        assertThat(String.valueOf(prod.getProperty("spring.jpa.hibernate.ddl-auto"))).isEqualTo("validate");
+        assertThat(String.valueOf(prod.getProperty("spring.sql.init.mode"))).isEqualTo("never");
     }
 
     @Test

@@ -262,13 +262,11 @@ INSERT INTO demo_feedback_reply (feedbackreply_id, reply_content, author_name, c
 
 -- user: 이메일이 이미 있으면 아무것도 바꾸지 않는다
 INSERT INTO `user` (email, password_hash, name, role, created_at, updated_at, region_id)
-SELECT * FROM (
-    SELECT d.email, d.password_hash, d.name, d.role, d.created_at, d.updated_at, r.region_id AS rid
-    FROM demo_user d
-    LEFT JOIN demo_region m ON m.seed_no = d.region_id
-    LEFT JOIN region r ON r.city = m.city AND r.district <=> m.district AND r.dong <=> m.dong
-    ORDER BY d.seed_no
-) AS src
+SELECT d.email, d.password_hash, d.name, d.role, d.created_at, d.updated_at, r.region_id
+FROM demo_user d
+LEFT JOIN demo_region m ON m.seed_no = d.region_id
+LEFT JOIN region r ON r.city = m.city AND r.district <=> m.district AND r.dong <=> m.dong
+ORDER BY d.seed_no
 ON DUPLICATE KEY UPDATE email = `user`.email;
 
 -- board: 같은 작성자의 같은 제목 글이 없을 때만
