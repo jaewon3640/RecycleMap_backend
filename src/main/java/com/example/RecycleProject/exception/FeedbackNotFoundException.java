@@ -1,19 +1,19 @@
 package com.example.RecycleProject.exception;
 
-public class FeedbackNotFoundException extends BusinessException{
+public class FeedbackNotFoundException extends BusinessException {
     public FeedbackNotFoundException(String message) {
-        super(message);
+        super(ErrorCode.FEEDBACK_NOT_FOUND, message);
     }
 
     public FeedbackNotFoundException() {
-        super();
+        super(ErrorCode.FEEDBACK_NOT_FOUND);
     }
 
     public FeedbackNotFoundException(String message, Throwable cause) {
-        super(message, cause);
+        super(ErrorCode.FEEDBACK_NOT_FOUND, message, cause);
     }
 
     public FeedbackNotFoundException(Throwable cause) {
-        super(cause);
+        super(ErrorCode.FEEDBACK_NOT_FOUND, cause);
     }
 }

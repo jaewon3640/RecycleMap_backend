@@ -9,6 +9,7 @@ import com.example.RecycleProject.Repository.RegionRepository;
 import com.example.RecycleProject.config.RedisConfig;
 import com.example.RecycleProject.domain.DisposalSchedule;
 import com.example.RecycleProject.domain.Region;
+import com.example.RecycleProject.exception.ErrorCode;
 import com.example.RecycleProject.exception.RegionNotFoundException;
 import com.example.RecycleProject.exception.ScheduleException;
 import lombok.NoArgsConstructor;
@@ -54,7 +55,7 @@ public class DisposalScheduleService {
                 return new DisposalScheduleResponse(entityList.get());
             } else {
                 log.warn("[ScheduleNotFound] 일정 정보 없음 - Region: {}, Category: {}", region.getCity(), category);
-                throw new ScheduleException("존재하지 않는 일정 입니다");
+                throw new ScheduleException(ErrorCode.SCHEDULE_NOT_FOUND, "존재하지 않는 일정 입니다");
             }
         }
         catch (IllegalArgumentException e) {
@@ -107,7 +108,7 @@ public class DisposalScheduleService {
         Category category = dto.getCategory();
 
         if (disposalScheduleRepository.existsByRegionAndCategory(region,category)) {
-            throw new ScheduleException("이미 등록된 일정입니다.");
+            throw new ScheduleException(ErrorCode.DUPLICATE_SCHEDULE);
         }
 
         DisposalSchedule schedule = dto.toEntity(region);
