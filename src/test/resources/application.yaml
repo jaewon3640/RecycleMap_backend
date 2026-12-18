@@ -15,16 +15,20 @@ spring:
     password: ${SPRING_DATASOURCE_PASSWORD:1234}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
+  # 테스트도 Flyway(V1 + R__reference_data + 로컬 데모)로 스키마·데이터 → Hibernate validate.
+  # 테스트는 @Transactional 롤백이라 스키마를 지우지 않아도 된다. 운영(prod)은 db/demo 를 읽지 않는다(FlywayMigrationTest 가 확인).
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration, classpath:db/demo   # SmokeTest 등이 데모 게시글을 읽는다 (데모 스크립트도 멱등)
+
   sql:
     init:
-      mode: always
-      encoding: UTF-8   # Windows(MS949) 기본 인코딩에서 한글 seed 가 깨져 Data too long 이 나는 것 방지
-      data-locations: classpath:seed_data.sql
+      mode: never   # seed 는 Flyway(R__reference_data) 로 이전
 
   jpa:
     hibernate:
-      ddl-auto: create-drop
-    defer-datasource-initialization: true
+      ddl-auto: validate
     properties:
       hibernate:
         format_sql: false

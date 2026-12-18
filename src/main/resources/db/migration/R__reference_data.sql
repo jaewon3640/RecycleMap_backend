@@ -1,15 +1,16 @@
 -- ============================================================
---  RecycleProject 샘플 데이터 (수원시 4개 구)
+--  기준 데이터 (region · disposal_schedule · trash_detail) — Flyway repeatable migration
 --
---  실행 방법:
---    mysql -u root -p recycle_db < seed_data.sql
---  또는 MySQL Workbench / DBeaver 에서 직접 실행
---
---  주의:
---    - 앱을 한 번 실행해서 테이블이 먼저 생성된 상태여야 합니다.
---    - 사용자 비밀번호는 모두 BCrypt 인코딩된 "1234" 입니다.
---      → 로그인이 안 되면 /api/auth/join API로 직접 회원가입 후
---        DB에서 password_hash 값을 복사해서 아래 INSERT에 교체하세요.
+--  예전 seed_data.sql(8개 테이블 TRUNCATE 후 INSERT)을 대체한다.
+--  - 멱등: 자연키 기준 INSERT ... ON DUPLICATE KEY UPDATE. 몇 번을 돌려도 결과가 같다.
+--      region            : uk_region          (city, district, dong)
+--      disposal_schedule : uk_region_category (region_id, category)
+--      trash_detail      : uk_region_category (region_id, category)
+--  - 삭제(TRUNCATE/DELETE) 없음. 이 파일에 없는 행(사용자가 만든 지역 등)은 건드리지 않는다.
+--  - region_id 는 DB 마다 다르다(EC2 는 phase9 스크립트로 auto-id). 그래서 아래 본문은
+--    seed 번호(1~9)로 임시 테이블(seed_*)에 적재한 뒤, 자연키로 실제 region_id 를 찾아 upsert 한다.
+--  - Flyway 는 이 파일의 checksum 이 바뀔 때만 다시 실행한다 → 기준 데이터를 고치려면 이 파일을 고친다.
+--  - 데모 사용자·게시글·피드백은 여기 없다 → classpath:db/demo (로컬 전용).
 --
 --  배출 시간 (수원시 공식):
 --    단독주택: 오후 20:00 ~ 다음날 05:00 (집 앞 배출)
@@ -18,24 +19,34 @@
 --       수원시청 대표전화: 1899-3300
 -- ============================================================
 
-SET FOREIGN_KEY_CHECKS = 0;
+-- 임시 스테이징 테이블 (세션 전용, 파일 끝에서 DROP). region_id 컬럼에는 seed 번호(1~9)가 들어간다.
+CREATE TEMPORARY TABLE seed_region (
+    seed_no  INT NOT NULL AUTO_INCREMENT PRIMARY KEY,   -- 아래 INSERT 순서 = seed 번호 1~9
+    city     VARCHAR(50) NOT NULL,
+    district VARCHAR(50),
+    dong     VARCHAR(50)
+);
+
+CREATE TEMPORARY TABLE seed_disposal_schedule (
+    category      VARCHAR(20)  NOT NULL,
+    disposal_day  VARCHAR(255) NOT NULL,
+    disposal_time VARCHAR(255),
+    region_id     INT          NOT NULL                 -- seed 번호
+);
+
+CREATE TEMPORARY TABLE seed_trash_detail (
+    region_id       INT         NOT NULL,               -- seed 번호
+    category        VARCHAR(20) NOT NULL,
+    item_name       TEXT,
+    disposal_method TEXT,
+    pre_treatment   TEXT,
+    caution         TEXT
+);
 
 -- ============================================================
--- 0. 기존 데이터 초기화 (중복 오류 방지)
+-- 1. 지역 (region) - 수원시 4개 구 + 서울 5개 구 대표 동
 -- ============================================================
-TRUNCATE TABLE feedback_reply;
-TRUNCATE TABLE feedback;
-TRUNCATE TABLE board_reply;
-TRUNCATE TABLE board;
-TRUNCATE TABLE trash_detail;
-TRUNCATE TABLE disposal_schedule;
-TRUNCATE TABLE `user`;
-TRUNCATE TABLE region;
-
--- ============================================================
--- 1. 지역 (region) - 수원시 4개 구 대표 동
--- ============================================================
-INSERT INTO region (city, district, dong) VALUES
+INSERT INTO seed_region (city, district, dong) VALUES
     ('수원시', '장안구', '정자동'),    -- region_id = 1
     ('수원시', '권선구', '권선동'),    -- region_id = 2
     ('수원시', '팔달구', '매향동'),    -- region_id = 3
@@ -57,7 +68,7 @@ INSERT INTO region (city, district, dong) VALUES
 -- ============================================================
 
 -- 장안구 정자동 (region_id = 1)
-INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
+INSERT INTO seed_disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
     ('PLASTIC',   '화요일, 금요일',        '전날 20:00 이후 ~ 당일 05:00', 1),
     ('PAPER',     '월요일, 목요일',         '전날 20:00 이후 ~ 당일 05:00', 1),
     ('STEEL',     '수요일',                 '전날 20:00 이후 ~ 당일 05:00', 1),
@@ -68,7 +79,7 @@ INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id)
     ('STYROFOAM', '목요일',                 '전날 20:00 이후 ~ 당일 05:00', 1);
 
 -- 권선구 권선동 (region_id = 2)
-INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
+INSERT INTO seed_disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
     ('PLASTIC',   '월요일, 목요일',         '전날 20:00 이후 ~ 당일 05:00', 2),
     ('PAPER',     '화요일, 금요일',         '전날 20:00 이후 ~ 당일 05:00', 2),
     ('STEEL',     '화요일',                 '전날 20:00 이후 ~ 당일 05:00', 2),
@@ -79,7 +90,7 @@ INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id)
     ('STYROFOAM', '화요일',                 '전날 20:00 이후 ~ 당일 05:00', 2);
 
 -- 팔달구 매향동 (region_id = 3)
-INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
+INSERT INTO seed_disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
     ('PLASTIC',   '화요일, 목요일',         '전날 20:00 이후 ~ 당일 05:00', 3),
     ('PAPER',     '월요일, 금요일',         '전날 20:00 이후 ~ 당일 05:00', 3),
     ('STEEL',     '화요일',                 '전날 20:00 이후 ~ 당일 05:00', 3),
@@ -90,7 +101,7 @@ INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id)
     ('STYROFOAM', '수요일',                 '전날 20:00 이후 ~ 당일 05:00', 3);
 
 -- 영통구 매탄동 (region_id = 4)
-INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
+INSERT INTO seed_disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
     ('PLASTIC',   '월요일, 수요일',         '전날 20:00 이후 ~ 당일 05:00', 4),
     ('PAPER',     '화요일, 목요일',         '전날 20:00 이후 ~ 당일 05:00', 4),
     ('STEEL',     '목요일',                 '전날 20:00 이후 ~ 당일 05:00', 4),
@@ -103,7 +114,7 @@ INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id)
 -- ===== [서울특별시 5개 구] 배출 일정 (region_id 5~9) =====
 --   배출 시간은 자치구 공통 샘플(자치구·동별 상이, 관할 구청 확인 권장)
 -- 강남구 역삼1동 (region_id = 5)
-INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
+INSERT INTO seed_disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
     ('PLASTIC', '화요일, 금요일', '해진 후 ~ 자정(24:00)', 5),
     ('PAPER', '월요일, 목요일', '해진 후 ~ 자정(24:00)', 5),
     ('STEEL', '수요일', '해진 후 ~ 자정(24:00)', 5),
@@ -114,7 +125,7 @@ INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id)
     ('STYROFOAM', '목요일', '해진 후 ~ 자정(24:00)', 5);
 
 -- 서초구 서초2동 (region_id = 6)
-INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
+INSERT INTO seed_disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
     ('PLASTIC', '월요일, 목요일', '해진 후 ~ 자정(24:00)', 6),
     ('PAPER', '화요일, 금요일', '해진 후 ~ 자정(24:00)', 6),
     ('STEEL', '화요일', '해진 후 ~ 자정(24:00)', 6),
@@ -125,7 +136,7 @@ INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id)
     ('STYROFOAM', '화요일', '해진 후 ~ 자정(24:00)', 6);
 
 -- 송파구 잠실본동 (region_id = 7)
-INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
+INSERT INTO seed_disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
     ('PLASTIC', '수요일, 토요일', '해진 후 ~ 자정(24:00)', 7),
     ('PAPER', '화요일, 금요일', '해진 후 ~ 자정(24:00)', 7),
     ('STEEL', '목요일', '해진 후 ~ 자정(24:00)', 7),
@@ -136,7 +147,7 @@ INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id)
     ('STYROFOAM', '금요일', '해진 후 ~ 자정(24:00)', 7);
 
 -- 마포구 서교동 (region_id = 8)
-INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
+INSERT INTO seed_disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
     ('PLASTIC', '화요일, 목요일', '해진 후 ~ 자정(24:00)', 8),
     ('PAPER', '월요일, 수요일', '해진 후 ~ 자정(24:00)', 8),
     ('STEEL', '금요일', '해진 후 ~ 자정(24:00)', 8),
@@ -147,7 +158,7 @@ INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id)
     ('STYROFOAM', '수요일', '해진 후 ~ 자정(24:00)', 8);
 
 -- 용산구 이태원1동 (region_id = 9)
-INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
+INSERT INTO seed_disposal_schedule (category, disposal_day, disposal_time, region_id) VALUES
     ('PLASTIC', '월요일, 수요일, 금요일', '해진 후 ~ 자정(24:00)', 9),
     ('PAPER', '화요일, 목요일', '해진 후 ~ 자정(24:00)', 9),
     ('STEEL', '수요일', '해진 후 ~ 자정(24:00)', 9),
@@ -164,7 +175,7 @@ INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id)
 -- ============================================================
 
 -- 장안구 (region_id = 1) → detail_id 1~8
-INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
+INSERT INTO seed_trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
     (1, 'PLASTIC',
      '페트병 / 플라스틱 용기',
      '1단계. 내용물을 완전히 비우기\n2단계. 흐르는 물로 가볍게 헹구기\n3단계. 라벨 완전히 제거\n4단계. 압착하여 부피 줄이기\n5단계. 투명봉투에 담아 지정 요일 집 앞 배출',
@@ -214,7 +225,7 @@ INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_t
      '이물질(테이프 등) 제거 안 된 것은 일반쓰레기. 색이 들어간 스티로폼은 일반쓰레기');
 
 -- 권선구 (region_id = 2) → detail_id 9~16
-INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
+INSERT INTO seed_trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
     (2, 'PLASTIC',
      '페트병 / 플라스틱 용기',
      '1단계. 내용물을 완전히 비우기\n2단계. 흐르는 물로 가볍게 헹구기\n3단계. 라벨 완전히 제거\n4단계. 압착하여 부피 줄이기\n5단계. 투명봉투에 담아 지정 요일 집 앞 배출',
@@ -264,7 +275,7 @@ INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_t
      '이물질 잔존 시 일반쓰레기 처리. 스티로폼 컵(라면 용기)은 깨끗이 세척한 경우만 재활용, 기름·양념 오염 시 일반쓰레기');
 
 -- 팔달구 (region_id = 3) → detail_id 17~24
-INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
+INSERT INTO seed_trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
     (3, 'PLASTIC',
      '페트병 / 플라스틱 용기',
      '1단계. 내용물을 완전히 비우기\n2단계. 흐르는 물로 가볍게 헹구기\n3단계. 라벨 완전히 제거\n4단계. 압착하여 부피 줄이기\n5단계. 투명봉투에 담아 지정 요일 집 앞 배출',
@@ -314,7 +325,7 @@ INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_t
      '색상 있는 스티로폼·이물질 제거 불가 시 일반쓰레기');
 
 -- 영통구 (region_id = 4) → detail_id 25~32
-INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
+INSERT INTO seed_trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
     (4, 'PLASTIC',
      '페트병 / 플라스틱 용기',
      '1단계. 내용물을 완전히 비우기\n2단계. 흐르는 물로 가볍게 헹구기\n3단계. 라벨 완전히 제거\n4단계. 압착하여 부피 줄이기\n5단계. 투명봉투에 담아 지정 요일 집 앞 배출',
@@ -365,7 +376,7 @@ INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_t
 
 -- ===== [서울특별시 5개 구] 배출 정보 (region_id 5~9) =====
 -- 강남구 (역삼1동) region_id = 5
-INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
+INSERT INTO seed_trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
     (5, 'PLASTIC',
      '페트병 / 플라스틱 용기',
      '1단계. 내용물을 완전히 비우기\n2단계. 흐르는 물로 가볍게 헹구기\n3단계. 라벨 완전히 제거\n4단계. 압착하여 부피 줄이기\n5단계. 투명봉투에 담아 지정 요일 배출',
@@ -415,7 +426,7 @@ INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_t
      '이물질 제거 안 된 것·색상 스티로폼은 일반쓰레기. 컵라면 용기는 깨끗이 세척한 경우만 재활용, 기름·양념 오염 시 일반쓰레기');
 
 -- 서초구 (서초2동) region_id = 6
-INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
+INSERT INTO seed_trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
     (6, 'PLASTIC',
      '페트병 / 플라스틱 용기',
      '1단계. 내용물을 완전히 비우기\n2단계. 흐르는 물로 가볍게 헹구기\n3단계. 라벨 완전히 제거\n4단계. 압착하여 부피 줄이기\n5단계. 투명봉투에 담아 지정 요일 배출',
@@ -465,7 +476,7 @@ INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_t
      '이물질 제거 안 된 것·색상 스티로폼은 일반쓰레기. 컵라면 용기는 깨끗이 세척한 경우만 재활용, 기름·양념 오염 시 일반쓰레기');
 
 -- 송파구 (잠실본동) region_id = 7
-INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
+INSERT INTO seed_trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
     (7, 'PLASTIC',
      '페트병 / 플라스틱 용기',
      '1단계. 내용물을 완전히 비우기\n2단계. 흐르는 물로 가볍게 헹구기\n3단계. 라벨 완전히 제거\n4단계. 압착하여 부피 줄이기\n5단계. 투명봉투에 담아 지정 요일 배출',
@@ -515,7 +526,7 @@ INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_t
      '이물질 제거 안 된 것·색상 스티로폼은 일반쓰레기. 컵라면 용기는 깨끗이 세척한 경우만 재활용, 기름·양념 오염 시 일반쓰레기');
 
 -- 마포구 (서교동) region_id = 8
-INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
+INSERT INTO seed_trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
     (8, 'PLASTIC',
      '페트병 / 플라스틱 용기',
      '1단계. 내용물을 완전히 비우기\n2단계. 흐르는 물로 가볍게 헹구기\n3단계. 라벨 완전히 제거\n4단계. 압착하여 부피 줄이기\n5단계. 투명봉투에 담아 지정 요일 배출',
@@ -565,7 +576,7 @@ INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_t
      '이물질 제거 안 된 것·색상 스티로폼은 일반쓰레기. 컵라면 용기는 깨끗이 세척한 경우만 재활용, 기름·양념 오염 시 일반쓰레기');
 
 -- 용산구 (이태원1동) region_id = 9
-INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
+INSERT INTO seed_trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution) VALUES
     (9, 'PLASTIC',
      '페트병 / 플라스틱 용기',
      '1단계. 내용물을 완전히 비우기\n2단계. 흐르는 물로 가볍게 헹구기\n3단계. 라벨 완전히 제거\n4단계. 압착하여 부피 줄이기\n5단계. 투명봉투에 담아 지정 요일 배출',
@@ -615,209 +626,42 @@ INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_t
      '이물질 제거 안 된 것·색상 스티로폼은 일반쓰레기. 컵라면 용기는 깨끗이 세척한 경우만 재활용, 기름·양념 오염 시 일반쓰레기');
 
 -- ============================================================
--- 4. 사용자 (user) - 비밀번호 평문: 1234
+-- 4. 실제 테이블 반영 — 자연키 기준 upsert
+--    seed 번호 → (city, district, dong) → 이 DB 의 region_id
 -- ============================================================
-INSERT INTO `user` (email, password_hash, name, role, created_at, updated_at, region_id) VALUES
-    ('admin@recycle.com',
-     '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa',
-     '관리자', 'ADMIN', NOW(), NOW(), 1),
 
-    ('user1@test.com',
-     '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa',
-     '김환경', 'USER', NOW(), NOW(), 1),   -- 장안구
+-- region: 이미 있으면 그대로(바꿀 컬럼이 자연키뿐이라 no-op).
+-- 빈 DB 에서는 seed 순서대로 region_id 1~9 가 매겨진다(파생 테이블 안 ORDER BY 는 무시될 수 있어 바깥에 둔다).
+INSERT INTO region (city, district, dong)
+SELECT s.city, s.district, s.dong FROM seed_region s ORDER BY s.seed_no
+ON DUPLICATE KEY UPDATE city = region.city;
 
-    ('user2@test.com',
-     '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa',
-     '이재활', 'USER', NOW(), NOW(), 2),   -- 권선구
+-- disposal_schedule: (region_id, category) 가 있으면 요일·시간을 이 파일 값으로 맞춘다
+INSERT INTO disposal_schedule (category, disposal_day, disposal_time, region_id)
+SELECT * FROM (
+    SELECT s.category, s.disposal_day, s.disposal_time, r.region_id AS rid
+    FROM seed_disposal_schedule s
+    JOIN seed_region m ON m.seed_no = s.region_id
+    JOIN region r ON r.city = m.city AND r.district <=> m.district AND r.dong <=> m.dong
+) AS src
+ON DUPLICATE KEY UPDATE
+    disposal_day  = src.disposal_day,
+    disposal_time = src.disposal_time;
 
-    ('user3@test.com',
-     '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa',
-     '박초록', 'USER', NOW(), NOW(), 3),   -- 팔달구
+-- trash_detail: (region_id, category) 가 있으면 품목명·배출방법·전처리·주의사항을 이 파일 값으로 맞춘다
+INSERT INTO trash_detail (region_id, category, item_name, disposal_method, pre_treatment, caution)
+SELECT * FROM (
+    SELECT r.region_id AS rid, s.category, s.item_name, s.disposal_method, s.pre_treatment, s.caution
+    FROM seed_trash_detail s
+    JOIN seed_region m ON m.seed_no = s.region_id
+    JOIN region r ON r.city = m.city AND r.district <=> m.district AND r.dong <=> m.dong
+) AS src
+ON DUPLICATE KEY UPDATE
+    item_name       = src.item_name,
+    disposal_method = src.disposal_method,
+    pre_treatment   = src.pre_treatment,
+    caution         = src.caution;
 
-    ('user4@test.com',
-     '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa',
-     '최분리', 'USER', NOW(), NOW(), 4);   -- 영통구
-
--- ------------------------------------------------------------
--- [N+1 시연용] 추가 사용자 25명 (user_id 6 ~ 30)
---   비밀번호 모두 "1234" (BCrypt). region_id 1~4 순환.
---   게시글마다 작성자가 달라야 N+1(User SELECT N번)이 또렷하게 보임.
--- ------------------------------------------------------------
-INSERT INTO `user` (email, password_hash, name, role, created_at, updated_at, region_id) VALUES
-    ('t06@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민06', 'USER', NOW(), NOW(), 1),
-    ('t07@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민07', 'USER', NOW(), NOW(), 2),
-    ('t08@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민08', 'USER', NOW(), NOW(), 3),
-    ('t09@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민09', 'USER', NOW(), NOW(), 4),
-    ('t10@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민10', 'USER', NOW(), NOW(), 1),
-    ('t11@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민11', 'USER', NOW(), NOW(), 2),
-    ('t12@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민12', 'USER', NOW(), NOW(), 3),
-    ('t13@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민13', 'USER', NOW(), NOW(), 4),
-    ('t14@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민14', 'USER', NOW(), NOW(), 1),
-    ('t15@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민15', 'USER', NOW(), NOW(), 2),
-    ('t16@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민16', 'USER', NOW(), NOW(), 3),
-    ('t17@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민17', 'USER', NOW(), NOW(), 4),
-    ('t18@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민18', 'USER', NOW(), NOW(), 1),
-    ('t19@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민19', 'USER', NOW(), NOW(), 2),
-    ('t20@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민20', 'USER', NOW(), NOW(), 3),
-    ('t21@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민21', 'USER', NOW(), NOW(), 4),
-    ('t22@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민22', 'USER', NOW(), NOW(), 1),
-    ('t23@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민23', 'USER', NOW(), NOW(), 2),
-    ('t24@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민24', 'USER', NOW(), NOW(), 3),
-    ('t25@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민25', 'USER', NOW(), NOW(), 4),
-    ('t26@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민26', 'USER', NOW(), NOW(), 1),
-    ('t27@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민27', 'USER', NOW(), NOW(), 2),
-    ('t28@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민28', 'USER', NOW(), NOW(), 3),
-    ('t29@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민29', 'USER', NOW(), NOW(), 4),
-    ('t30@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민30', 'USER', NOW(), NOW(), 1);
-
--- ============================================================
--- 5. 게시판 글 (board)
--- ============================================================
-INSERT INTO board (title, content, status, user_id, created_at, update_at) VALUES
-    ('페트병 라벨이 잘 안 떨어질 때는 어떻게 하나요?',
-     '수원 장안구에 사는데 페트병 라벨 제거가 어렵습니다. '
-     '물에 불려도 안 떨어지는 강한 접착 라벨은 그냥 달린 채로 배출해도 되나요? '
-     '아니면 일반쓰레기로 버려야 하나요?',
-     'WAITING', 2, NOW(), NOW()),
-
-    ('음식물 배출 봉투 색이 맞는지 확인하고 싶어요',
-     '권선구에 이사 왔는데 음식물 쓰레기 봉투 색이 원래 노란색(황색)이 맞나요? '
-     '동네마다 다르다고 들었는데 수원시는 어떤 봉투를 써야 하나요?',
-     'WAITING', 3, NOW(), NOW()),
-
-    ('스티로폼 테이프 일부 남아있어도 되나요?',
-     '팔달구 거주자입니다. 택배 스티로폼에 테이프가 깊이 파고들어 완전히 제거가 어렵습니다. '
-     '테이프가 조금 남은 상태로 스티로폼 배출해도 재활용이 되나요?',
-     'WAITING', 4, NOW(), NOW()),
-
-    ('영통구 재활용 수거 요일이 동마다 다른가요?',
-     '영통구 매탄동에 사는데 옆 동네 친구는 저랑 수거 요일이 다르다고 하더라고요. '
-     '동마다 수거 요일이 다른지, 그리고 정확한 제 동네 요일은 어디서 확인할 수 있나요?',
-     'WAITING', 5, NOW(), NOW()),
-
-    ('부탄가스 캔 배출 방법이 궁금합니다',
-     '캠핑 다녀오고 나서 부탄가스 캔이 여러 개 남았는데, '
-     '안에 가스가 조금 남은 것 같아요. 그냥 캔으로 배출하면 안 된다고 들었는데 '
-     '정확한 처리 방법을 알려주세요.',
-     'WAITING', 2, NOW(), NOW());
-
--- ------------------------------------------------------------
--- [N+1 시연용] 추가 게시글 25개 (작성자 user_id 6 ~ 30, 전부 다른 유저)
---   created_at 을 분 단위로 어긋나게 → ORDER BY created_at DESC 명확
---   GET /api/board?size=30 호출 시 30개 반환 → Before: User SELECT 약 29번
--- ------------------------------------------------------------
-INSERT INTO board (title, content, status, user_id, created_at, update_at) VALUES
-    ('우유팩은 일반 종이류랑 같이 버려도 되나요?',          '내부 코팅 때문에 따로 모은다고 들었습니다. 헹궈서 말린 뒤 어디에 배출하나요?', 'WAITING', 6,  DATE_ADD(NOW(), INTERVAL -6 MINUTE),  NOW()),
-    ('깨진 유리컵은 유리류로 배출하면 되나요?',             '깨진 유리는 위험해서 따로 처리한다고 하던데 신문지에 싸서 일반쓰레기인가요?',     'WAITING', 7,  DATE_ADD(NOW(), INTERVAL -7 MINUTE),  NOW()),
-    ('치킨 먹고 난 기름 묻은 종이상자 처리법',              '기름과 양념이 밴 종이박스도 종이류로 배출 가능한가요?',                         'WAITING', 8,  DATE_ADD(NOW(), INTERVAL -8 MINUTE),  NOW()),
-    ('아이스팩 안의 내용물은 어떻게 버리나요?',             '젤 형태 아이스팩을 통째로 버려도 되는지, 내용물을 따로 빼야 하는지 궁금합니다.', 'WAITING', 9,  DATE_ADD(NOW(), INTERVAL -9 MINUTE),  NOW()),
-    ('형광등과 LED 전구 배출 차이가 있나요?',              '형광등은 전용 수거함에 넣으라고 하는데 LED도 동일한가요?',                      'WAITING', 10, DATE_ADD(NOW(), INTERVAL -10 MINUTE), NOW()),
-    ('폐건전지는 어디에 버려야 하나요?',                    '다 쓴 건전지를 모아뒀는데 동 행정복지센터에 전용함이 있나요?',                  'WAITING', 11, DATE_ADD(NOW(), INTERVAL -11 MINUTE), NOW()),
-    ('택배 비닐 완충재(뽁뽁이) 분리배출',                  '에어캡 완충재는 비닐류로 배출하면 되나요?',                                     'WAITING', 12, DATE_ADD(NOW(), INTERVAL -12 MINUTE), NOW()),
-    ('스프레이 캔에 내용물이 남았어요',                     '살충제 스프레이가 절반 남았는데 구멍을 뚫고 버려야 하나요?',                     'WAITING', 13, DATE_ADD(NOW(), INTERVAL -13 MINUTE), NOW()),
-    ('칫솔은 어떤 분류로 배출하나요?',                      '플라스틱 손잡이에 솔이 붙어 있는데 그냥 일반쓰레기인가요?',                      'WAITING', 14, DATE_ADD(NOW(), INTERVAL -14 MINUTE), NOW()),
-    ('유리병 뚜껑(금속)은 따로 떼야 하나요?',              '잼병 금속 뚜껑은 캔류로, 병은 유리류로 분리해야 하나요?',                       'WAITING', 15, DATE_ADD(NOW(), INTERVAL -15 MINUTE), NOW()),
-    ('라면 봉지 같은 비닐도 재활용 되나요?',               '과자/라면 봉지처럼 코팅된 비닐도 비닐류로 모으면 되는지 궁금합니다.',           'WAITING', 16, DATE_ADD(NOW(), INTERVAL -16 MINUTE), NOW()),
-    ('영수증은 종이류인가요?',                              '감열지 영수증은 재활용이 안 된다고 들었는데 맞나요?',                           'WAITING', 17, DATE_ADD(NOW(), INTERVAL -17 MINUTE), NOW()),
-    ('깨끗한 일회용 플라스틱 컵 배출',                      '카페 테이크아웃 컵을 헹궈서 플라스틱류로 배출해도 되나요?',                      'WAITING', 18, DATE_ADD(NOW(), INTERVAL -18 MINUTE), NOW()),
-    ('헌 옷은 의류수거함만 이용하나요?',                    '못 입는 옷도 의류수거함에 넣어도 되는지, 종량제로 버려야 하는지 궁금합니다.',    'WAITING', 19, DATE_ADD(NOW(), INTERVAL -19 MINUTE), NOW()),
-    ('우산 망가진 건 어떻게 버리나요?',                     '천과 금속살이 섞여 있는데 분해해서 버려야 하나요?',                              'WAITING', 20, DATE_ADD(NOW(), INTERVAL -20 MINUTE), NOW()),
-    ('종이컵 안쪽 코팅도 재활용 가능한가요?',              '종이컵은 코팅이 있어 일반 종이랑 다르게 배출한다고 들었습니다.',                'WAITING', 21, DATE_ADD(NOW(), INTERVAL -21 MINUTE), NOW()),
-    ('페트병 뚜껑과 링은 어떻게 하나요?',                   '뚜껑은 떼서 따로, 링은 그냥 두라고 하던데 정확한 방법이 궁금합니다.',           'WAITING', 22, DATE_ADD(NOW(), INTERVAL -22 MINUTE), NOW()),
-    ('알약/약품 폐기는 어디서 하나요?',                     '유통기한 지난 약은 약국에 가져가야 한다고 들었는데 맞나요?',                     'WAITING', 23, DATE_ADD(NOW(), INTERVAL -23 MINUTE), NOW()),
-    ('도자기 그릇 깨진 것 배출',                            '사기 그릇이 깨졌는데 유리류가 아니라 일반쓰레기인가요?',                         'WAITING', 24, DATE_ADD(NOW(), INTERVAL -24 MINUTE), NOW()),
-    ('busy한 분리수거장, 명절엔 어떻게 되나요?',           '명절 연휴에도 재활용 수거를 하는지 일정이 궁금합니다.',                          'WAITING', 25, DATE_ADD(NOW(), INTERVAL -25 MINUTE), NOW()),
-    ('대형 폐가전(냉장고) 무상 수거 신청',                 '냉장고를 버리려는데 무상 방문수거가 되는지, 신청은 어디서 하나요?',             'WAITING', 26, DATE_ADD(NOW(), INTERVAL -26 MINUTE), NOW()),
-    ('나무 젓가락/이쑤시개는 어떤 분류?',                  '나무로 된 일회용품은 일반쓰레기인지 음식물인지 헷갈립니다.',                     'WAITING', 27, DATE_ADD(NOW(), INTERVAL -27 MINUTE), NOW()),
-    ('계란 껍데기는 음식물인가요?',                         '계란 껍데기, 조개 껍데기는 음식물 쓰레기가 아니라고 들었습니다.',               'WAITING', 28, DATE_ADD(NOW(), INTERVAL -28 MINUTE), NOW()),
-    ('스티로폼에 송장 스티커 붙어 있어요',                  '택배 스티로폼에 운송장이 붙어 있는데 떼고 배출해야 하나요?',                     'WAITING', 29, DATE_ADD(NOW(), INTERVAL -29 MINUTE), NOW()),
-    ('플라스틱 장난감은 재활용 되나요?',                    '여러 재질이 섞인 장난감인데 플라스틱류로 배출 가능한가요?',                      'WAITING', 30, DATE_ADD(NOW(), INTERVAL -30 MINUTE), NOW());
-
--- ============================================================
--- 6. 게시판 댓글 (board_reply)
--- ============================================================
-INSERT INTO board_reply (reply_content, author_name, created_at, update_at, board_id) VALUES
-    ('안녕하세요, 관리자입니다! 음식물 전용봉투는 수원시 공통으로 황색(노란색) 봉투를 사용합니다. '
-     '가까운 슈퍼마켓·편의점·동 행정복지센터에서 구입 가능하며, '
-     '칩 방식 수거함이 있는 곳은 전용 용기를 이용하셔도 됩니다.',
-     '관리자', NOW(), NOW(), 2),
-
-    ('안녕하세요! 수원시는 기본적으로 수거 요일이 동(洞)별로 다르게 운영됩니다. '
-     '정확한 수거 요일은 영통구청 환경위생과(031-5191-8904)나 '
-     '거주하시는 동 행정복지센터에 문의하시거나, '
-     '수원시청 대표전화(1899-3300)로 확인하실 수 있습니다.',
-     '관리자', NOW(), NOW(), 4),
-
-    ('부탄가스 캔은 잔여가스가 있으면 매우 위험합니다! '
-     '반드시 야외 환기되는 장소에서 캔을 거꾸로 들고 노즐을 끝까지 눌러 가스를 완전히 빼주세요. '
-     '송곳·못으로 구멍을 뚫는 방식은 스파크로 인한 폭발 위험이 있어 금지(소방청 권고)이며, '
-     '가스를 완전히 제거한 뒤 투명봉투에 담아 캔(STEEL) 수거일에 배출해 주세요!',
-     '관리자', NOW(), NOW(), 5);
-
--- 댓글이 달린 게시글 상태 업데이트
-UPDATE board SET status = 'ANSWERED' WHERE board_id IN (2, 4, 5);
-
--- ============================================================
--- 7. 피드백 (feedback)
---    @GeneratedValue(AUTO) → 직접 INSERT 시 명시적 ID 지정 필요
--- ============================================================
-INSERT INTO feedback (feedback_id, feedback_type, content, created_at, feedback_status, user_id, detail_id) VALUES
-    (1, 'CONTENT_ERROR',
-     '페트병 라벨 제거가 어려운 경우에 대한 안내가 부족합니다. '
-     '접착력이 강한 라벨(물에 불려도 안 떨어지는 경우)에 대한 구체적인 처리 방법 안내를 추가해 주세요.',
-     NOW(), 'WAITING', 2, 1),     -- user1 → 장안구 PLASTIC (detail_id=1)
-
-    (2, 'SCHEDULE_ERROR',
-     '수원 권선구 재활용 수거 요일 정보가 실제와 다를 수 있습니다. '
-     '동마다 요일이 다른데 대표 요일만 표시되어 있어 혼란스럽습니다. '
-     '동별 상세 안내 또는 안내 문구 개선을 요청드립니다.',
-     NOW(), 'WAITING', 3, 9),     -- user2 → 권선구 PLASTIC (detail_id=9)
-
-    (3, 'MISSING_INFO',
-     '스티로폼 중 색상이 있는 것(분홍색·녹색 등)은 재활용이 안 된다고 하는데, '
-     '해당 내용이 배출 정보에 명시되어 있지 않습니다. 추가 안내 부탁드립니다.',
-     NOW(), 'WAITING', 4, 23),    -- user3 → 팔달구 STYROFOAM (detail_id=24)
-
-    (4, 'CONTENT_ERROR',
-     '영통구 음식물 쓰레기 RFID 방식 수거함 위치 안내가 없습니다. '
-     '우리 동네에 전용 수거함이 어디 있는지 앱 내에서 확인할 수 있으면 좋겠습니다.',
-     NOW(), 'WAITING', 5, 29);    -- user4 → 영통구 FOOD (detail_id=29)
-
--- ============================================================
--- 8. 피드백 답변 (feedback_reply)
--- ============================================================
-INSERT INTO feedback_reply (feedbackreply_id, reply_content, author_name, created_at, update_at, feedback_id) VALUES
-    (1,
-     '소중한 의견 감사합니다. 수거 요일 안내 페이지에 "동별로 요일이 다를 수 있으며, '
-     '정확한 수거 요일은 동 행정복지센터 또는 수원시청(1899-3300)에 문의 바랍니다" 문구를 추가하였습니다.',
-     '관리자', NOW(), NOW(), 2),
-
-    (2,
-     '말씀해 주신 색상 스티로폼 관련 주의사항을 배출 정보에 추가하였습니다. '
-     '분홍·녹색 등 색상이 있는 스티로폼은 재활용이 어려워 일반쓰레기로 배출하셔야 합니다. '
-     '앞으로도 이런 오류를 발견하시면 적극적으로 알려주세요!',
-     '관리자', NOW(), NOW(), 3);
-
--- 답변 달린 피드백 상태 업데이트
-UPDATE feedback SET feedback_status = 'ANSWERED' WHERE feedback_id IN (2, 3);
-
--- ============================================================
--- 9. Hibernate 시퀀스 업데이트
---    hibernate_sequence 테이블이 없는 경우 아래는 실행 불필요.
---    (Hibernate 6 + Spring Boot 3 환경에서는 자동 관리됨)
--- ============================================================
--- UPDATE hibernate_sequence SET next_val = 200 WHERE 1=1;
-
-SET FOREIGN_KEY_CHECKS = 1;
-
--- ============================================================
--- 결과 확인 쿼리 (주석 해제 후 실행)
--- ============================================================
--- SELECT COUNT(*) AS 지역수       FROM region;
--- SELECT COUNT(*) AS 배출일정수   FROM disposal_schedule;
--- SELECT COUNT(*) AS 배출정보수   FROM trash_detail;
--- SELECT COUNT(*) AS 사용자수     FROM `user`;
--- SELECT COUNT(*) AS 게시글수     FROM board;
--- SELECT COUNT(*) AS 댓글수       FROM board_reply;
--- SELECT COUNT(*) AS 피드백수     FROM feedback;
--- SELECT COUNT(*) AS 피드백답변수 FROM feedback_reply;
+DROP TEMPORARY TABLE seed_region;
+DROP TEMPORARY TABLE seed_disposal_schedule;
+DROP TEMPORARY TABLE seed_trash_detail;

@@ -14,16 +14,23 @@ spring:
     password: ${SPRING_DATASOURCE_PASSWORD}   # 환경 변수 필수
     driver-class-name: com.mysql.cj.jdbc.Driver
 
+  # 스키마·데이터는 Flyway 가 관리한다 (재시작해도 데이터 유지 — 예전 seed_data.sql TRUNCATE 방식 폐기)
+  #   db/migration : V__ 스키마 + R__reference_data(지역·배출일정·배출정보, 멱등 upsert) — 모든 환경
+  #   db/demo      : R__zz_local_demo_data(데모 사용자·게시글·피드백, 멱등) — 로컬 전용
+  flyway:
+    enabled: true
+    baseline-on-migrate: true   # flyway_schema_history 없는 기존 DB → version 1 로 baseline (V1 은 실행 안 함)
+    baseline-version: 1
+    locations: classpath:db/migration, classpath:db/demo
+
   sql:
     init:
-      mode: always
-      data-locations: classpath:seed_data.sql
+      mode: never   # seed 는 Flyway 로 이전. SQL init 은 쓰지 않는다
 
   jpa:
     show-sql: true
     hibernate:
-      ddl-auto: update   # 처음 테스트용: update / 운영: validate
-    defer-datasource-initialization: true  # JPA 테이블 생성 후 SQL 실행
+      ddl-auto: validate   # 스키마 변경은 Flyway V__ 로만. 엔티티와 어긋나면 기동 실패
     properties:
       hibernate:
         format_sql: true
