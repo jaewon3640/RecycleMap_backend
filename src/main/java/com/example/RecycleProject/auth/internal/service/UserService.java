@@ -1,6 +1,6 @@
 package com.example.RecycleProject.auth.internal.service;
 
-import com.example.RecycleProject.region.internal.service.RegionService;
+import com.example.RecycleProject.region.RegionLinkPort;
 import com.example.RecycleProject.auth.internal.dto.JoinRequest;
 import com.example.RecycleProject.auth.internal.dto.LoginRequest;
 import com.example.RecycleProject.region.RegionDTO;
@@ -11,22 +11,24 @@ import com.example.RecycleProject.auth.User;
 import com.example.RecycleProject.auth.internal.exception.DuplicateEmailException;
 import com.example.RecycleProject.auth.internal.exception.InvalidCredentialsException;
 import com.example.RecycleProject.auth.UserNotFoundException;
+import com.example.RecycleProject.auth.UserQueryPort;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 
 @Service
 @Transactional(readOnly = true) // 조회 최적화
 @RequiredArgsConstructor
-public class UserService {
+public class UserService implements UserQueryPort {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
-    private final RegionService regionService;
+    private final RegionLinkPort regionLinkPort;
 
     // 회원가입 (쓰기 트랜잭션)
     /*
@@ -82,6 +84,11 @@ public class UserService {
                 .orElseThrow(() -> new UserNotFoundException("해당 유저가 없습니다. id=" + userId));
     }
 
+    @Override
+    public Optional<User> findUser(Long userId) {
+        return userRepository.findById(userId);
+    }
+
     @Transactional
     public void updateMyRegion(Long userId, RegionDTO dto) {
         User user = userRepository.findById(userId)
@@ -90,8 +97,8 @@ public class UserService {
         // regionId 가 오면 기존 지역을 PK 로 직접 링크 → 중복 region 행 생성 방지.
         // (과거: city+district 만 보내고 dong=NULL 이라 매번 새 region 이 생성되던 버그)
         Region region = (dto.getRegionId() != null)
-                ? regionService.getById(dto.getRegionId())
-                : regionService.getOrCreateRegion(dto);
+                ? regionLinkPort.getById(dto.getRegionId())
+                : regionLinkPort.getOrCreateRegion(dto);
 
         user.updateRegion(region);
 

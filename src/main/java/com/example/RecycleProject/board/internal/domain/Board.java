@@ -57,19 +57,8 @@ public class Board {
         this.status = status;
     }
 
-    /*
-        연관 관계 편의 메서드
-        유저와 게시물은 1대 N인데 유저에서도 게시물을 봐야되고, 게시물에서도 유저를 봐야된다.
-     */
     public void setUser(User user){
-        if (this.user != null) {
-            this.user.getBoards().remove(this);
-        }
         this.user = user;
-
-        if(user != null && !this.user.getBoards().contains(this)){
-            user.getBoards().add(this);
-        }
     }
 
     // 생성 메서드

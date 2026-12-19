@@ -2,8 +2,6 @@ package com.example.RecycleProject.board.internal.dto;
 
 import com.example.RecycleProject.board.internal.domain.Board;
 import com.example.RecycleProject.board.internal.domain.BoardReply;
-import com.example.RecycleProject.feedback.internal.domain.Feedback;
-import com.example.RecycleProject.feedback.internal.domain.FeedbackReply;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;

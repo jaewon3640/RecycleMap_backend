@@ -4,12 +4,13 @@ import com.example.RecycleProject.common.dto.CacheList;
 import com.example.RecycleProject.catalog.internal.dto.TrashDetailDTO;
 import com.example.RecycleProject.catalog.internal.domain.Category;
 import com.example.RecycleProject.common.config.RedisConfig;
-import com.example.RecycleProject.region.internal.repository.RegionRepository;
 import com.example.RecycleProject.catalog.internal.repository.TrashDetailRepository;
-import com.example.RecycleProject.region.Region;
 import com.example.RecycleProject.catalog.internal.domain.TrashDetail;
 import com.example.RecycleProject.region.RegionNotFoundException;
+import com.example.RecycleProject.region.RegionQueryPort;
+import com.example.RecycleProject.region.RegionView;
 import com.example.RecycleProject.catalog.TrashDetailNotFoundException;
+import com.example.RecycleProject.catalog.TrashDetailQueryPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
@@ -28,10 +29,10 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class TrashDetailService {
+public class TrashDetailService implements TrashDetailQueryPort {
 
     private final TrashDetailRepository trashDetailRepository;
-    private final RegionRepository regionRepository;
+    private final RegionQueryPort regionQueryPort;
 
     /*
         1. 특정 지역과 카테고리로 배출요령 엔티티를 조회한다.
@@ -44,7 +45,7 @@ public class TrashDetailService {
     public TrashDetailDTO.Response getDetailByRegionAndCategory(TrashDetailDTO.Request dto) {
         log.info("[TrashDetail 조회] RegionId : {} , Category : {}", dto.getRegionId(), dto.getCategory());
 
-        Region region = regionRepository.findById(dto.getRegionId())
+        RegionView region = regionQueryPort.findRegion(dto.getRegionId())
                 .orElseThrow(() -> {
                     log.warn("[RegionNotFound] 존재하지 않는 지역 ID 조회 시도: {}", dto.getRegionId());
                     return new RegionNotFoundException("존재하지 않는 지역입니다.");
@@ -53,11 +54,11 @@ public class TrashDetailService {
         Category category = dto.getCategory();
 
         Optional<TrashDetail> byRegionAndCategory
-                = trashDetailRepository.findByRegionAndCategory(region, category);
+                = trashDetailRepository.findByRegionIdAndCategory(region.id(), category);
 
         if (byRegionAndCategory.isPresent()) {
             TrashDetail trashDetail = byRegionAndCategory.get();
-            return new TrashDetailDTO.Response(trashDetail);
+            return new TrashDetailDTO.Response(trashDetail, region.city());
         }else{
             throw new TrashDetailNotFoundException("해당 카테고리의 배출 정보를 찾을수 없습니다.");
         }
@@ -65,11 +66,11 @@ public class TrashDetailService {
 
     // 품목 이름 검색 (검색어가 다양해 캐싱 미적용, 페이징 적용)
     public Page<TrashDetailDTO.Response> searchByItemName(String itemName, Long regionId, Pageable pageable) {
-        Region region = regionRepository.findById(regionId)
+        RegionView region = regionQueryPort.findRegion(regionId)
                 .orElseThrow(() -> new RegionNotFoundException("존재하지 않는 지역입니다."));
 
-        return trashDetailRepository.findByItemNameContainingAndRegion(itemName, region, pageable)
-                .map(TrashDetailDTO.Response::new);
+        return trashDetailRepository.findByItemNameContainingAndRegionId(itemName, region.id(), pageable)
+                .map(trashDetail -> new TrashDetailDTO.Response(trashDetail, region.city()));
     }
 
     //3. 카테고리를 이용한 전체 조회
@@ -78,14 +79,19 @@ public class TrashDetailService {
     @Cacheable(value = RedisConfig.CACHE_TRASH_ALL, key = "'all:' + #regionId + ':' + #category")
     public CacheList<TrashDetailDTO.Response> getAllDetailByCategory(Category category, Long regionId) {
         // String을 Enum으로 변환
-        Region region = regionRepository.findById(regionId)
+        RegionView region = regionQueryPort.findRegion(regionId)
                 .orElseThrow(() -> new RegionNotFoundException("해당 지역을 찾을수 없습니다."));
 
-        List<TrashDetailDTO.Response> list = trashDetailRepository.findAllByCategoryAndRegion(category, region)
+        List<TrashDetailDTO.Response> list = trashDetailRepository.findAllByCategoryAndRegionId(category, region.id())
                 .stream()
-                .map(trashDetail -> new TrashDetailDTO.Response(trashDetail))
+                .map(trashDetail -> new TrashDetailDTO.Response(trashDetail, region.city()))
                 .toList();
 
         return new CacheList<>(list);
+    }
+
+    @Override
+    public boolean existsTrashDetail(Long trashDetailId) {
+        return trashDetailRepository.findById(trashDetailId).isPresent();
     }
 }

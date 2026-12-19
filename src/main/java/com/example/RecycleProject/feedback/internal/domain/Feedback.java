@@ -1,7 +1,6 @@
 package com.example.RecycleProject.feedback.internal.domain;
 
 import com.example.RecycleProject.auth.User;
-import com.example.RecycleProject.catalog.internal.domain.TrashDetail;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -49,20 +48,20 @@ public class Feedback {
     @JoinColumn(name = "user_id")
     private User user;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "detail_id")
-    private TrashDetail trashDetail;
+    // catalog 모듈의 엔티티를 참조하지 않고 FK 값만 가진다 (DB 의 FK 제약은 그대로)
+    @Column(name = "detail_id")
+    private Long trashDetailId;
 
     @OneToMany(mappedBy = "feedback", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     List<FeedbackReply> feedbackReplies = new ArrayList<>();
 
     public static Feedback createFeedback
-            (User user, TrashDetail detail, FeedbackType feedBackType, String content) {
+            (User user, Long trashDetailId, FeedbackType feedBackType, String content) {
 
         Feedback feedback = new Feedback();
         //연관관계 매핑(단방향이므로 필드만 설정)
         feedback.user = user;
-        feedback.trashDetail = detail;
+        feedback.trashDetailId = trashDetailId;
 
         //데이터 매핑
         feedback.feedbackType = feedBackType;

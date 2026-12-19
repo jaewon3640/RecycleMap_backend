@@ -2,7 +2,6 @@ package com.example.RecycleProject.feedback.internal.dto;
 
 import com.example.RecycleProject.feedback.internal.domain.FeedbackType;
 import com.example.RecycleProject.feedback.internal.domain.Feedback;
-import com.example.RecycleProject.catalog.internal.domain.TrashDetail;
 import com.example.RecycleProject.auth.User;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -29,8 +28,8 @@ public class FeedbackDTO {
         @NotNull(message = "배출정보를 입력해주세요.")
         private Long trashDetailId;
 
-        public Feedback toEntity(User user, TrashDetail detail) {
-            Feedback feedback = Feedback.createFeedback(user, detail, this.feedBackType, this.content);
+        public Feedback toEntity(User user) {
+            Feedback feedback = Feedback.createFeedback(user, this.trashDetailId, this.feedBackType, this.content);
             return feedback;
         }
     }
@@ -56,7 +55,7 @@ public class FeedbackDTO {
                 this.content = feedback.getContent();
                 this.createdAt = feedback.getCreatedAt();
                 this.authorName = feedback.getUser().getName();
-                this.trashDetailId = feedback.getTrashDetail().getId();
+                this.trashDetailId = feedback.getTrashDetailId();
                 this.feedbackStatus = feedback.getFeedbackStatus() != null
                         ? feedback.getFeedbackStatus().name() : null;
             }

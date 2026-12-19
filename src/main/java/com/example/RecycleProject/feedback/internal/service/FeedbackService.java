@@ -2,15 +2,14 @@ package com.example.RecycleProject.feedback.internal.service;
 
 import com.example.RecycleProject.feedback.internal.dto.FeedbackDTO;
 import com.example.RecycleProject.feedback.internal.repository.FeedbackRepository;
-import com.example.RecycleProject.catalog.internal.repository.TrashDetailRepository;
-import com.example.RecycleProject.auth.internal.repository.UserRepository;
 import com.example.RecycleProject.feedback.internal.domain.Feedback;
-import com.example.RecycleProject.catalog.internal.domain.TrashDetail;
 import com.example.RecycleProject.auth.User;
 import com.example.RecycleProject.common.exception.AccessDeniedException;
 import com.example.RecycleProject.feedback.internal.exception.FeedbackNotFoundException;
 import com.example.RecycleProject.catalog.TrashDetailNotFoundException;
+import com.example.RecycleProject.catalog.TrashDetailQueryPort;
 import com.example.RecycleProject.auth.UserNotFoundException;
+import com.example.RecycleProject.auth.UserQueryPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -25,18 +24,19 @@ import org.springframework.transaction.annotation.Transactional;
 public class FeedbackService {
 
     private final FeedbackRepository feedbackRepository;
-    private final UserRepository userRepository;
-    private final TrashDetailRepository trashRepository;
+    private final UserQueryPort userQueryPort;
+    private final TrashDetailQueryPort trashDetailQueryPort;
 
     @Transactional
     public Long saveFeedback(FeedbackDTO.Request dto, Long userId) {
-        User user = userRepository.findById(userId)
+        User user = userQueryPort.findUser(userId)
                 .orElseThrow(() -> new UserNotFoundException("사용자를 찾을수 없습니다."));
 
-        TrashDetail trashDetail = trashRepository.findById(dto.getTrashDetailId())
-                .orElseThrow(() -> new TrashDetailNotFoundException("배출정보를 찾을수 없습니다."));
+        if (!trashDetailQueryPort.existsTrashDetail(dto.getTrashDetailId())) {
+            throw new TrashDetailNotFoundException("배출정보를 찾을수 없습니다.");
+        }
 
-        Feedback save = feedbackRepository.save(dto.toEntity(user, trashDetail));
+        Feedback save = feedbackRepository.save(dto.toEntity(user));
         return save.getId();
     }
 

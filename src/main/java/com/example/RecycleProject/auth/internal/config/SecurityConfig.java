@@ -2,10 +2,10 @@ package com.example.RecycleProject.auth.internal.config;
 
 import com.example.RecycleProject.auth.internal.jwt.JwtAuthenticationFilter;
 import com.example.RecycleProject.auth.internal.jwt.JwtTokenProvider;
+import com.example.RecycleProject.auth.internal.token.TokenStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -25,7 +25,7 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtTokenProvider jwtTokenProvider;
-    private final RedisTemplate<String, Object> redisTemplate;
+    private final TokenStore tokenStore;
 
     /*
         SecurityFilterChain 객체를 Spring 컨테이너에 등록한다.
@@ -88,7 +88,7 @@ public class SecurityConfig {
                     response.setContentType("application/json;charset=UTF-8");
                     response.getWriter().write("{\"error\":\"UNAUTHORIZED\",\"message\":\"인증이 필요하거나 토큰이 만료되었습니다.\"}");
                 }))
-                .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider, redisTemplate),
+                .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider, tokenStore),
                         UsernamePasswordAuthenticationFilter.class)
                 .headers(headers -> headers.frameOptions(frame -> frame.disable()));
 

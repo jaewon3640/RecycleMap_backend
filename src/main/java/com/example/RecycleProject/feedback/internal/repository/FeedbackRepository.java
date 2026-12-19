@@ -20,7 +20,7 @@ public interface FeedbackRepository extends JpaRepository<Feedback, Long> {
            countQuery = "SELECT COUNT(f) FROM Feedback f WHERE f.user.id = :userId")
     Page<Feedback> findAllByUserIdOrderByCreatedAtDesc(@Param("userId") Long userId, Pageable pageable);
 
-    @Query(value = "SELECT f FROM Feedback f WHERE f.trashDetail.id = :detailId ORDER BY f.createdAt DESC",
-           countQuery = "SELECT COUNT(f) FROM Feedback f WHERE f.trashDetail.id = :detailId")
+    @Query(value = "SELECT f FROM Feedback f WHERE f.trashDetailId = :detailId ORDER BY f.createdAt DESC",
+           countQuery = "SELECT COUNT(f) FROM Feedback f WHERE f.trashDetailId = :detailId")
     Page<Feedback> findAllByTrashDetailIdOrderByCreatedAtDesc(@Param("detailId") Long detailId, Pageable pageable);
 }

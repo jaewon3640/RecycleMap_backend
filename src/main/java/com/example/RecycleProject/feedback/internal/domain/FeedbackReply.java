@@ -1,6 +1,5 @@
 package com.example.RecycleProject.feedback.internal.domain;
 
-import com.example.RecycleProject.board.internal.domain.BoardStatus;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

@@ -1,6 +1,5 @@
 package com.example.RecycleProject.feedback.internal.dto;
 
-import com.example.RecycleProject.board.internal.domain.BoardReply;
 import com.example.RecycleProject.feedback.internal.domain.Feedback;
 import com.example.RecycleProject.feedback.internal.domain.FeedbackReply;
 import jakarta.validation.constraints.NotBlank;

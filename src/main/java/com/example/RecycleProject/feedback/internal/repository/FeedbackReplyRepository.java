@@ -1,7 +1,6 @@
 package com.example.RecycleProject.feedback.internal.repository;
 
 
-import com.example.RecycleProject.board.internal.domain.BoardReply;
 import com.example.RecycleProject.feedback.internal.domain.FeedbackReply;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;

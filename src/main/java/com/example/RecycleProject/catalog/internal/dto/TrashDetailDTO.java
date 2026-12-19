@@ -1,7 +1,6 @@
 package com.example.RecycleProject.catalog.internal.dto;
 
 import com.example.RecycleProject.catalog.internal.domain.Category;
-import com.example.RecycleProject.region.Region;
 import com.example.RecycleProject.catalog.internal.domain.TrashDetail;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -32,12 +31,12 @@ public class TrashDetailDTO {
 
         private String caution; // 주의 사항
 
-        public TrashDetail toEntity(Region region){
+        public TrashDetail toEntity(){
 
             // 카테고리를 Enum으로 변환
             // 이때 소문자로 반환되므로 UpperCase 적용해주기!
             TrashDetail trashDetail = TrashDetail.createTrashDetail
-                    (region, this.category, this.item_name, this.disposal_method, this.pre_treatment, this.caution);
+                    (this.regionId, this.category, this.item_name, this.disposal_method, this.pre_treatment, this.caution);
 
             return trashDetail;
         }
@@ -57,14 +56,14 @@ public class TrashDetailDTO {
         private String caution;
         private String cityName;
 
-        public Response(TrashDetail detail) {
+        public Response(TrashDetail detail, String cityName) {
             this.id = detail.getId();
             this.itemName = detail.getItemName();
             this.category = detail.getCategory().name();
             this.method = detail.getDisposal_method();
             this.treatment = detail.getPre_treatment();
             this.caution = detail.getCaution();
-            this.cityName = detail.getRegion().getCity();
+            this.cityName = cityName;
         }
 
     }

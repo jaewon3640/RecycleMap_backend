@@ -2,12 +2,12 @@ package com.example.RecycleProject.board.internal.service;
 
 import com.example.RecycleProject.board.internal.dto.BoardDTO;
 import com.example.RecycleProject.board.internal.repository.BoardRepository;
-import com.example.RecycleProject.auth.internal.repository.UserRepository;
 import com.example.RecycleProject.board.internal.domain.Board;
 import com.example.RecycleProject.auth.User;
 import com.example.RecycleProject.common.exception.AccessDeniedException;
 import com.example.RecycleProject.board.internal.exception.BoardNotFoundException;
 import com.example.RecycleProject.auth.UserNotFoundException;
+import com.example.RecycleProject.auth.UserQueryPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -25,11 +25,11 @@ import java.util.List;
 public class BoardService {
 
     private final BoardRepository boardRepository;
-    private final UserRepository userRepository;
+    private final UserQueryPort userQueryPort;
 
     @Transactional
     public Long write(BoardDTO.Request dto, Long userId) {
-        User user = userRepository.findById(userId)
+        User user = userQueryPort.findUser(userId)
                 .orElseThrow(() -> new UserNotFoundException("해당 아이디의 사용자가 존재하지 않습니다."));
 
         Board saveBoard = boardRepository.save(dto.toEntity(user));
@@ -66,7 +66,7 @@ public class BoardService {
     }
 
     public Page<BoardDTO.Response> findAllByUserDESC(Long userId, Pageable pageable) {
-        User user = userRepository.findById(userId)
+        User user = userQueryPort.findUser(userId)
                 .orElseThrow(() -> new UserNotFoundException("해당 사용자를 찾을수 없습니다."));
 
         return boardRepository.findByUserOrderByCreatedAtDesc(user, pageable)

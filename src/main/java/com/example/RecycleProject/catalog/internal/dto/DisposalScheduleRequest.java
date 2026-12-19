@@ -2,7 +2,6 @@ package com.example.RecycleProject.catalog.internal.dto;
 
 import com.example.RecycleProject.catalog.internal.domain.Category;
 import com.example.RecycleProject.catalog.internal.domain.DisposalSchedule;
-import com.example.RecycleProject.region.Region;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -24,11 +23,10 @@ public class DisposalScheduleRequest {
 
     private String disposalTime;
 
-    // 받을때 엔티티로 변환하자!
-    // 근데 받는게 숫자인데...? 이럴때는 Service 계층에서 Region을 찾아서 주입해주자!
-    public DisposalSchedule toEntity(Region region) {
+    // 받을때 엔티티로 변환하자! (지역이 실제로 있는지는 Service 계층에서 먼저 확인한다)
+    public DisposalSchedule toEntity() {
         return DisposalSchedule.createSchedule
-                (region, this.category, this.disposalDay, this.disposalTime);
+                (this.regionId, this.category, this.disposalDay, this.disposalTime);
     }
 
 }

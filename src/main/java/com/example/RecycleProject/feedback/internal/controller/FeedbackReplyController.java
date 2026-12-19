@@ -1,6 +1,5 @@
 package com.example.RecycleProject.feedback.internal.controller;
 
-import com.example.RecycleProject.board.internal.dto.BoardReplyDTO;
 import com.example.RecycleProject.feedback.internal.dto.FeedbackReplyDTO;
 import com.example.RecycleProject.feedback.internal.repository.FeedbackReplyRepository;
 import com.example.RecycleProject.feedback.internal.domain.FeedbackReply;

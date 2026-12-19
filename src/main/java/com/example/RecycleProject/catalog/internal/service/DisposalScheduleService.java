@@ -5,12 +5,12 @@ import com.example.RecycleProject.catalog.internal.dto.DisposalScheduleRequest;
 import com.example.RecycleProject.catalog.internal.dto.DisposalScheduleResponse;
 import com.example.RecycleProject.catalog.internal.domain.Category;
 import com.example.RecycleProject.catalog.internal.repository.DisposalScheduleRepository;
-import com.example.RecycleProject.region.internal.repository.RegionRepository;
 import com.example.RecycleProject.common.config.RedisConfig;
 import com.example.RecycleProject.catalog.internal.domain.DisposalSchedule;
-import com.example.RecycleProject.region.Region;
 import com.example.RecycleProject.common.exception.ErrorCode;
 import com.example.RecycleProject.region.RegionNotFoundException;
+import com.example.RecycleProject.region.RegionQueryPort;
+import com.example.RecycleProject.region.RegionView;
 import com.example.RecycleProject.catalog.internal.exception.ScheduleException;
 import lombok.NoArgsConstructor;
 import lombok.RequiredArgsConstructor;
@@ -33,7 +33,7 @@ import java.util.Optional;
 public class DisposalScheduleService {
     private final DisposalScheduleRepository disposalScheduleRepository;
 
-    private final RegionRepository regionRepository;
+    private final RegionQueryPort regionQueryPort;
 
     //특정 지역과 카테고리에 해당하는 배출 일정 조회
     /*
@@ -42,19 +42,19 @@ public class DisposalScheduleService {
     public DisposalScheduleResponse getDisposalSchedule(DisposalScheduleRequest disposalDTO) {
         log.info("[일정 단건 조회 시작] RegionId: {}, Category: {}", disposalDTO.getRegionId(), disposalDTO.getCategory());
 
-        Region region = regionRepository.findById(disposalDTO.getRegionId())
+        RegionView region = regionQueryPort.findRegion(disposalDTO.getRegionId())
                 .orElseThrow(() -> new RegionNotFoundException("존재하지 않는 지역입니다."));
 
 
         try {
             Category category = disposalDTO.getCategory();
-            Optional<DisposalSchedule> entityList = disposalScheduleRepository.findByRegionAndCategory(region, category);
+            Optional<DisposalSchedule> entityList = disposalScheduleRepository.findByRegionIdAndCategory(region.id(), category);
 
             if (entityList.isPresent()) {
                 log.info("[일정 단건 조회 성공] Schedule ID: {}", entityList.get().getId());
-                return new DisposalScheduleResponse(entityList.get());
+                return new DisposalScheduleResponse(entityList.get(), region.city());
             } else {
-                log.warn("[ScheduleNotFound] 일정 정보 없음 - Region: {}, Category: {}", region.getCity(), category);
+                log.warn("[ScheduleNotFound] 일정 정보 없음 - Region: {}, Category: {}", region.city(), category);
                 throw new ScheduleException(ErrorCode.SCHEDULE_NOT_FOUND, "존재하지 않는 일정 입니다");
             }
         }
@@ -76,16 +76,16 @@ public class DisposalScheduleService {
     //   round-trip 하지 못해(캐시 hit 시 500) 객체 필드로 한 번 감싸 직렬화 안정성을 확보한다.
     @Cacheable(value = RedisConfig.CACHE_SCHEDULE, key = "#regionId")
     public CacheList<DisposalScheduleResponse> getAllDisposalSchedule(Long regionId) {
-        Region region = regionRepository.findById(regionId)
+        RegionView region = regionQueryPort.findRegion(regionId)
                 .orElseThrow(() -> new RegionNotFoundException("존재하지 않는 지역입니다."));
 
 
-        List<DisposalSchedule> byRegion = disposalScheduleRepository.findByRegion(region);
+        List<DisposalSchedule> byRegion = disposalScheduleRepository.findByRegionId(region.id());
 
         List<DisposalScheduleResponse> dtoList = new ArrayList<>();
 
         for (DisposalSchedule schedule : byRegion) {
-            DisposalScheduleResponse disposalScheduleResponse = new DisposalScheduleResponse(schedule);
+            DisposalScheduleResponse disposalScheduleResponse = new DisposalScheduleResponse(schedule, region.city());
             dtoList.add(disposalScheduleResponse);
         }
 
@@ -102,16 +102,16 @@ public class DisposalScheduleService {
     @CacheEvict(value = RedisConfig.CACHE_SCHEDULE, key = "#dto.regionId")
     @Transactional
     public Long saveSchedule(DisposalScheduleRequest dto) {
-        Region region = regionRepository.findById(dto.getRegionId())
+        RegionView region = regionQueryPort.findRegion(dto.getRegionId())
                 .orElseThrow(() -> new RegionNotFoundException("존재하지 않는 지역입니다."));
 
         Category category = dto.getCategory();
 
-        if (disposalScheduleRepository.existsByRegionAndCategory(region,category)) {
+        if (disposalScheduleRepository.existsByRegionIdAndCategory(region.id(), category)) {
             throw new ScheduleException(ErrorCode.DUPLICATE_SCHEDULE);
         }
 
-        DisposalSchedule schedule = dto.toEntity(region);
+        DisposalSchedule schedule = dto.toEntity();
 
         return disposalScheduleRepository.save(schedule).getId();
     }
