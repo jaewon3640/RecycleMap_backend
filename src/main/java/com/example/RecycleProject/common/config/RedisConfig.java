@@ -49,10 +49,15 @@ public class RedisConfig {
     public static final String CACHE_TRASH_ALL = "trashDetailAll"; // 배출요령 카테고리 전체
     public static final String CACHE_SCHEDULE  = "schedule";       // 배출일정
 
+    // 캐시 키 버전: 키는 "{캐시 이름}::{버전}::{key}". 값에 클래스 이름(@class)이 저장되므로,
+    // 캐시되는 DTO 의 패키지·클래스 이름이나 필드가 호환되지 않게 바뀌면 올린다 (안 올리면 옛 항목을 읽다가 500).
+    public static final String CACHE_KEY_VERSION = "v2";
+
     @Bean
     public RedisCacheManager cacheManager(RedisConnectionFactory cf) {
         // 직렬화 등 공통 베이스 (TTL은 캐시별로 덮어쓴다)
         RedisCacheConfiguration base = RedisCacheConfiguration.defaultCacheConfig()
+                .computePrefixWith(name -> name + "::" + CACHE_KEY_VERSION + "::")
                 .serializeValuesWith(
                         RedisSerializationContext.SerializationPair.fromSerializer(new GenericJackson2JsonRedisSerializer())
                 );
