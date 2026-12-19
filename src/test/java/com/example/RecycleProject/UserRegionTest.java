@@ -1,7 +1,7 @@
 package com.example.RecycleProject;
 
-import com.example.RecycleProject.auth.repository.UserRepository;
-import com.example.RecycleProject.auth.domain.User;
+import com.example.RecycleProject.auth.internal.repository.UserRepository;
+import com.example.RecycleProject.auth.User;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

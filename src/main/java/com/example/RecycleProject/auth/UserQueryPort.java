@@ -1,0 +1,13 @@
+package com.example.RecycleProject.auth;
+
+import java.util.Optional;
+
+/**
+ * 사용자 조회 포트.
+ * Board.user, Feedback.user 가 JPA 연관관계(FK)라서 값이 아니라 User 엔티티를 돌려준다.
+ * 없을 때의 예외(메시지)는 호출하는 쪽이 정한다.
+ */
+public interface UserQueryPort {
+
+    Optional<User> findUser(Long userId);
+}
