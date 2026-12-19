@@ -40,3 +40,15 @@ out/
 .env
 *.pem
 *.key
+
+### 로컬 DB 덤프 (개인 데이터 포함 가능, 커밋 금지) ###
+savelocal.sql
+
+### Claude Code 로컬 설정 ###
+.claude/settings.local.json
+
+### JMeter 부하 테스트 산출물 ###
+jmeter.log
+*.jtl
+report_before/
+test-data.csv

@@ -1,0 +1,96 @@
+package com.example.RecycleProject;
+
+import com.tngtech.archunit.base.DescribedPredicate;
+import com.tngtech.archunit.core.domain.Dependency;
+import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaField;
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.junit.AnalyzeClasses;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
+
+import java.util.Set;
+import java.util.TreeSet;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * 모듈 경계 규칙. 모듈 = 루트 패키지 바로 아래의 패키지(auth, region, catalog, board, feedback, common).
+ * 모듈의 최상위 패키지에 있는 클래스만 공개이고, {@code <module>.internal} 은 그 모듈만 쓴다.
+ */
+@AnalyzeClasses(packages = ArchitectureTest.ROOT, importOptions = ImportOption.DoNotIncludeTests.class)
+class ArchitectureTest {
+
+    static final String ROOT = "com.example.RecycleProject";
+
+    /** common 도 하나의 slice 다. 즉 common 이 기능 모듈을 참조하면 순환으로 잡힌다. */
+    @ArchTest
+    static final ArchRule modulesAreFreeOfCycles =
+            slices().matching("..RecycleProject.(*)..").should().beFreeOfCycles();
+
+    @ArchTest
+    static final ArchRule internalPackagesArePrivateToTheirModule =
+            classes().should(notAccessInternalsOfOtherModules());
+
+    @ArchTest
+    static final ArchRule commonDoesNotDependOnFeatureModules =
+            classes().that().resideInAPackage(ROOT + ".common..")
+                    .should().onlyDependOnClassesThat(DescribedPredicate.describe("are in common or outside the project",
+                            c -> !c.getPackageName().startsWith(ROOT) || module(c).equals("common")));
+
+    /**
+     * 포트를 거치지 않고 모듈 경계를 넘는 JPA 연관관계 목록. 예외로 숨기지 않고 여기에 그대로 적는다.
+     * 새로 생기면 실패하고, 없앴다면 이 목록에서도 지운다.
+     */
+    @ArchTest
+    static void entityAssociationsAcrossModulesAreListed(JavaClasses classes) {
+        Set<String> found = new TreeSet<>();
+        for (JavaClass c : classes) {
+            for (JavaField field : c.getFields()) {
+                boolean association = field.isAnnotatedWith(ManyToOne.class) || field.isAnnotatedWith(OneToOne.class)
+                        || field.isAnnotatedWith(OneToMany.class) || field.isAnnotatedWith(ManyToMany.class);
+                if (!association) continue;
+                field.getAllInvolvedRawTypes().stream()
+                        .filter(t -> t.getPackageName().startsWith(ROOT) && !module(t).equals(module(c)))
+                        .forEach(t -> found.add(c.getSimpleName() + "." + field.getName() + " -> " + module(t) + "." + t.getSimpleName()));
+            }
+        }
+        assertThat(found).containsExactlyInAnyOrder(
+                "User.region -> region.Region",
+                "Board.user -> auth.User",      // 목록 조회의 JOIN FETCH b.user (N+1 방지)에 필요
+                "Feedback.user -> auth.User");
+    }
+
+    private static ArchCondition<JavaClass> notAccessInternalsOfOtherModules() {
+        return new ArchCondition<>("not access the internal package of another module") {
+            @Override
+            public void check(JavaClass origin, ConditionEvents events) {
+                for (Dependency dependency : origin.getDirectDependenciesFromSelf()) {
+                    JavaClass target = dependency.getTargetClass();
+                    String targetModule = module(target);
+                    boolean internal = (target.getPackageName() + ".").startsWith(ROOT + "." + targetModule + ".internal.");
+                    if (internal && !targetModule.equals(module(origin))) {
+                        events.add(SimpleConditionEvent.violated(dependency, dependency.getDescription()));
+                    }
+                }
+            }
+        };
+    }
+
+    /** 루트 패키지 바로 아래 패키지 이름. 루트 자체나 프로젝트 밖의 클래스는 빈 문자열. */
+    private static String module(JavaClass c) {
+        String pkg = c.getPackageName();
+        if (!pkg.startsWith(ROOT + ".")) return "";
+        return pkg.substring(ROOT.length() + 1).split("\\.")[0];
+    }
+}
