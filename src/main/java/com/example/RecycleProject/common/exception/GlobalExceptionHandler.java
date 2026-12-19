@@ -27,7 +27,7 @@ import java.util.stream.Collectors;
  * - 비즈니스 예외: BusinessException 의 ErrorCode 가 상태·code 를 결정 (NotFound 404, AccessDenied 403, 중복 409, 로그인 실패 401)
  * - Spring MVC 표준 예외: ResponseEntityExceptionHandler 를 상속해 400/404/405 등 올바른 상태로 처리
  * - 그 외: 500 (상세는 로그에만)
- * 인증 실패(토큰 없음/만료) 401 은 여기서가 아니라 SecurityConfig 의 authenticationEntryPoint 가 담당한다.
+ * 인증 실패(토큰 없음/만료) 401 은 여기서가 아니라 SecurityConfig 의 authenticationEntryPoint 가 담당한다. (permitAll 인 /api/auth/me 만 예외)
  */
 @Slf4j
 @RestControllerAdvice
