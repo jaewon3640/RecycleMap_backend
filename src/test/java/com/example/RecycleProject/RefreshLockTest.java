@@ -1,7 +1,7 @@
 package com.example.RecycleProject;
 
-import com.example.RecycleProject.JWT.RefreshLock;
-import com.example.RecycleProject.constants.RedisKeys;
+import com.example.RecycleProject.auth.jwt.RefreshLock;
+import com.example.RecycleProject.auth.constants.RedisKeys;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;

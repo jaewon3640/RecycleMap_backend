@@ -1,6 +1,6 @@
 package com.example.RecycleProject;
 
-import com.example.RecycleProject.config.RedisConfig;
+import com.example.RecycleProject.common.config.RedisConfig;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;

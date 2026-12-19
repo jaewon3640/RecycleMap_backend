@@ -1,6 +1,6 @@
 package com.example.RecycleProject;
 
-import com.example.RecycleProject.JWT.RefreshLock;
+import com.example.RecycleProject.auth.jwt.RefreshLock;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
