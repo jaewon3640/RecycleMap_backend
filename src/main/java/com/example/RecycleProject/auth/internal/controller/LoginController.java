@@ -7,6 +7,8 @@ import com.example.RecycleProject.auth.internal.dto.LoginRequest;
 import com.example.RecycleProject.auth.internal.dto.RefreshRequest;
 import com.example.RecycleProject.auth.internal.service.AuthService;
 import com.example.RecycleProject.auth.internal.service.UserService;
+import com.example.RecycleProject.common.exception.ApiException;
+import com.example.RecycleProject.common.exception.ErrorCode;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -51,6 +53,10 @@ public class LoginController {
 
     @GetMapping("/me")
     public ResponseEntity<TokenResponse.UserResponse> me(@AuthenticationPrincipal Long userId) {
+        // /api/auth/** 는 permitAll 이라 토큰이 없거나 만료·로그아웃된 요청도 여기까지 온다
+        if (userId == null) {
+            throw new ApiException(ErrorCode.UNAUTHORIZED);
+        }
         User user = userService.findOne(userId);
 
         // UserResponse DTO로 변환하여 민감 정보(비밀번호 등) 제외
