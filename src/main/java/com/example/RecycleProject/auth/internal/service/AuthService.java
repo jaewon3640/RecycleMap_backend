@@ -51,6 +51,12 @@ public class AuthService {
      * @param accessToken Authorization 헤더의 Bearer 토큰. 없으면 null
      */
     public void logout(Long userId, String accessToken) {
+        // 0. 이미 로그아웃(블랙리스트)한 토큰이면 그 세션은 이미 끝났다. 아무것도 하지 않는다.
+        //    여기서 refresh 를 지우면 그 사이 새로 로그인한 세션의 refresh 까지 지워 버린다.
+        if (accessToken != null && tokenStore.isBlacklisted(accessToken)) {
+            return;
+        }
+
         // 1. Access Token 남은 만료시간만큼 블랙리스트 등록
         //    만료된 토큰이면 ExpiredJwtException이 발생할 수 있으므로 try-catch 처리
         if (accessToken != null) {
