@@ -85,6 +85,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/user/region").authenticated()
                         .requestMatchers("/api/feedbacks/save").authenticated()
+                        // 전체 문의 목록은 관리자 화면 전용
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/feedbacks/admin").hasRole(Role.ADMIN.name())
 
                         .anyRequest().authenticated()
                 )

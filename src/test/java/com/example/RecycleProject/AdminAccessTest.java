@@ -4,14 +4,17 @@ import com.example.RecycleProject.auth.Role;
 import com.example.RecycleProject.auth.User;
 import com.example.RecycleProject.auth.internal.jwt.JwtTokenProvider;
 import com.example.RecycleProject.auth.internal.repository.UserRepository;
+import com.example.RecycleProject.feedback.internal.service.FeedbackService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -22,6 +25,7 @@ class AdminAccessTest extends BaseTest {
 
     @Autowired private JwtTokenProvider jwtTokenProvider;
     @Autowired private UserRepository userRepository;
+    @Autowired private FeedbackService feedbackService;
 
     private String userToken;
     private String adminToken;
@@ -59,6 +63,31 @@ class AdminAccessTest extends BaseTest {
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("REGION_NOT_FOUND"));
+    }
+
+    @Test
+    @DisplayName("GET /api/feedbacks/admin: 일반 회원은 403 ACCESS_DENIED {code, message}")
+    void adminFeedbackListAsUser() throws Exception {
+        expectForbidden(get("/api/feedbacks/admin").header("Authorization", "Bearer " + userToken));
+    }
+
+    @Test
+    @DisplayName("GET /api/feedbacks/admin: 관리자는 전체 문의 목록(최신순 페이지) 200 그대로")
+    void adminFeedbackListAsAdmin() throws Exception {
+        String expected = objectMapper.writeValueAsString(
+                feedbackService.findAllFeedback(PageRequest.of(0, 20)));
+
+        mockMvc.perform(get("/api/feedbacks/admin").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(content().json(expected, true));
+    }
+
+    @Test
+    @DisplayName("GET /api/feedbacks/admin: 토큰 없으면 entryPoint 의 401")
+    void adminFeedbackListWithoutLogin() throws Exception {
+        mockMvc.perform(get("/api/feedbacks/admin"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("UNAUTHORIZED"));
     }
 
     private MockHttpServletRequestBuilder scheduleSave(String body) {
