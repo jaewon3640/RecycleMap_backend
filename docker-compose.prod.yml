@@ -48,7 +48,7 @@ services:
   # Spring Boot App (Docker Hub 이미지 사용)
   # ──────────────────────────────────
   app:
-    image: jaewon0009/recycle-app:latest
+    image: jaewon0009/recycle-app:latest   # CI docker push / EC2 docker pull 과 같은 이름 유지
     container_name: recycle-app
     restart: unless-stopped
     logging: *default-logging
