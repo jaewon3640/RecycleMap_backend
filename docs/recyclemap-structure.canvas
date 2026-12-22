@@ -1,0 +1,643 @@
+{
+  "nodes": [
+    {
+      "id": "title",
+      "type": "text",
+      "x": 0,
+      "y": -220,
+      "width": 900,
+      "height": 140,
+      "text": "# RecycleMap 구조도\n2026-12-20 기준 · 백엔드 `pivot` `2c1549a`\n설명은 같은 폴더의 `progress-w1-w2.md`"
+    },
+    {
+      "id": "g1",
+      "type": "group",
+      "x": 0,
+      "y": 0,
+      "width": 2560,
+      "height": 260,
+      "label": "1. 일정 (초록 완료 · 노랑 다음 · 보라 MVP)",
+      "color": "4"
+    },
+    {
+      "id": "w1",
+      "type": "text",
+      "x": 40,
+      "y": 70,
+      "width": 265,
+      "height": 130,
+      "text": "### W1 기반 정리\n완료 · PR #1~#5",
+      "color": "4"
+    },
+    {
+      "id": "w2",
+      "type": "text",
+      "x": 355,
+      "y": 70,
+      "width": 265,
+      "height": 130,
+      "text": "### W2 모듈러 모놀리스\n완료 · PR #6~#9",
+      "color": "4"
+    },
+    {
+      "id": "w3",
+      "type": "text",
+      "x": 670,
+      "y": 70,
+      "width": 265,
+      "height": 130,
+      "text": "### W3 전자인계서\n역할 권한 · MQTT 계근",
+      "color": "3"
+    },
+    {
+      "id": "w4",
+      "type": "text",
+      "x": 985,
+      "y": 70,
+      "width": 265,
+      "height": 130,
+      "text": "### W4 배차\n경로 최적화"
+    },
+    {
+      "id": "w5",
+      "type": "text",
+      "x": 1300,
+      "y": 70,
+      "width": 265,
+      "height": 130,
+      "text": "### W5 정산\nMVP · 운영 배포",
+      "color": "6"
+    },
+    {
+      "id": "w6",
+      "type": "text",
+      "x": 1615,
+      "y": 70,
+      "width": 265,
+      "height": 130,
+      "text": "### W6 계근 대사\nSPC · 클레임"
+    },
+    {
+      "id": "w7",
+      "type": "text",
+      "x": 1930,
+      "y": 70,
+      "width": 265,
+      "height": 130,
+      "text": "### W7 위치 추적\nKafka"
+    },
+    {
+      "id": "w8",
+      "type": "text",
+      "x": 2245,
+      "y": 70,
+      "width": 265,
+      "height": 130,
+      "text": "### W8 선택 과제\n포트폴리오"
+    },
+    {
+      "id": "g2",
+      "type": "group",
+      "x": 0,
+      "y": 340,
+      "width": 1500,
+      "height": 1060,
+      "label": "2. 현재 모듈 구조 (숫자는 클래스 사이의 연결 수, 순환 0개)",
+      "color": "5"
+    },
+    {
+      "id": "board",
+      "type": "text",
+      "x": 60,
+      "y": 430,
+      "width": 360,
+      "height": 190,
+      "text": "## board\n게시글 · 댓글\n\n공개하는 것 없음"
+    },
+    {
+      "id": "feedback",
+      "type": "text",
+      "x": 60,
+      "y": 900,
+      "width": 360,
+      "height": 190,
+      "text": "## feedback\n피드백 · 답변\n\n공개하는 것 없음"
+    },
+    {
+      "id": "auth",
+      "type": "text",
+      "x": 570,
+      "y": 430,
+      "width": 380,
+      "height": 250,
+      "text": "## auth\n회원 · 로그인 · JWT\n\n**공개**\n- `UserQueryPort`\n- `User`, `Role`",
+      "color": "5"
+    },
+    {
+      "id": "catalog",
+      "type": "text",
+      "x": 570,
+      "y": 870,
+      "width": 380,
+      "height": 250,
+      "text": "## catalog\n배출 요령 · 배출 일정\n\n**공개**\n- `TrashDetailQueryPort`",
+      "color": "5"
+    },
+    {
+      "id": "region",
+      "type": "text",
+      "x": 1080,
+      "y": 630,
+      "width": 380,
+      "height": 270,
+      "text": "## region\n지역\n\n**공개**\n- `RegionQueryPort`\n- `RegionLinkPort`\n- `Region`, `RegionView`",
+      "color": "5"
+    },
+    {
+      "id": "common",
+      "type": "text",
+      "x": 60,
+      "y": 1200,
+      "width": 1400,
+      "height": 150,
+      "text": "## common\n공용 설정 · 예외 처리 · 로깅. 모든 모듈이 사용(연결 27개)하고, common은 어떤 기능 모듈도 모름"
+    },
+    {
+      "id": "g3",
+      "type": "group",
+      "x": 1580,
+      "y": 340,
+      "width": 980,
+      "height": 1060,
+      "label": "3. 바뀐 수치와 경계 규칙",
+      "color": "4"
+    },
+    {
+      "id": "nums",
+      "type": "text",
+      "x": 1620,
+      "y": 420,
+      "width": 900,
+      "height": 330,
+      "text": "## 전후 비교\n\n| | 이전 | 이후 |\n|---|---|---|\n| 모듈 순환 | 3 | **0** |\n| 기능 모듈 간 의존 | 37 | **24** |\n| 전체 의존 | 64 | 51 |\n| 테스트 | 5 | **99** |"
+    },
+    {
+      "id": "rules",
+      "type": "text",
+      "x": 1620,
+      "y": 790,
+      "width": 900,
+      "height": 270,
+      "text": "## 어기면 테스트가 실패하는 규칙\n1. 모듈끼리 순환 금지\n2. 다른 모듈의 `internal` 접근 금지\n3. `common`은 기능 모듈을 모름\n4. 모듈을 넘는 엔티티 연관은 정해 둔 3개만"
+    },
+    {
+      "id": "exc",
+      "type": "text",
+      "x": 1620,
+      "y": 1100,
+      "width": 900,
+      "height": 250,
+      "text": "## 남겨 둔 연관 3개\n- `Board.user`: 끊으면 N+1이 되살아날 수 있음\n- `Feedback.user`: 응답에 작성자 이름이 필요\n- `User.region`: 기존 테스트가 직접 읽음"
+    },
+    {
+      "id": "g4",
+      "type": "group",
+      "x": 0,
+      "y": 1480,
+      "width": 1240,
+      "height": 720,
+      "label": "4. 인증 구조",
+      "color": "5"
+    },
+    {
+      "id": "lc",
+      "type": "text",
+      "x": 40,
+      "y": 1570,
+      "width": 320,
+      "height": 130,
+      "text": "### LoginController\nHTTP 처리만"
+    },
+    {
+      "id": "jf",
+      "type": "text",
+      "x": 40,
+      "y": 1960,
+      "width": 320,
+      "height": 130,
+      "text": "### JwtAuthenticationFilter\n요청마다 토큰 확인"
+    },
+    {
+      "id": "as",
+      "type": "text",
+      "x": 460,
+      "y": 1570,
+      "width": 320,
+      "height": 150,
+      "text": "### AuthService\n가입 · 로그인 · 로그아웃 · 갱신"
+    },
+    {
+      "id": "ts",
+      "type": "text",
+      "x": 460,
+      "y": 1950,
+      "width": 320,
+      "height": 150,
+      "text": "### TokenStore\n토큰 저장 창구\n구현: `RedisTokenStore`",
+      "color": "5"
+    },
+    {
+      "id": "rl",
+      "type": "text",
+      "x": 880,
+      "y": 1570,
+      "width": 320,
+      "height": 150,
+      "text": "### RefreshLock\nUUID로 주인 확인\nLua로 비교 후 삭제"
+    },
+    {
+      "id": "rd",
+      "type": "text",
+      "x": 880,
+      "y": 1950,
+      "width": 320,
+      "height": 150,
+      "text": "### Redis\n`refresh:*`\n`blacklist:*`",
+      "color": "1"
+    },
+    {
+      "id": "g5",
+      "type": "group",
+      "x": 1320,
+      "y": 1480,
+      "width": 1240,
+      "height": 720,
+      "label": "5. 운영 구성 (EC2 한 대, 컨테이너 6개)",
+      "color": "2"
+    },
+    {
+      "id": "fe",
+      "type": "text",
+      "x": 1360,
+      "y": 1570,
+      "width": 320,
+      "height": 130,
+      "text": "### frontend\nNginx + React"
+    },
+    {
+      "id": "app",
+      "type": "text",
+      "x": 1780,
+      "y": 1570,
+      "width": 320,
+      "height": 130,
+      "text": "### app\nSpring Boot 3.5.9",
+      "color": "2"
+    },
+    {
+      "id": "db",
+      "type": "text",
+      "x": 2200,
+      "y": 1570,
+      "width": 320,
+      "height": 130,
+      "text": "### db\nMySQL 8"
+    },
+    {
+      "id": "redis",
+      "type": "text",
+      "x": 2200,
+      "y": 1780,
+      "width": 320,
+      "height": 130,
+      "text": "### redis\n캐시 · 로그인 토큰"
+    },
+    {
+      "id": "prom",
+      "type": "text",
+      "x": 1780,
+      "y": 1990,
+      "width": 320,
+      "height": 130,
+      "text": "### prometheus\n지표 수집"
+    },
+    {
+      "id": "graf",
+      "type": "text",
+      "x": 1360,
+      "y": 1990,
+      "width": 320,
+      "height": 130,
+      "text": "### grafana\n대시보드"
+    },
+    {
+      "id": "g6",
+      "type": "group",
+      "x": 0,
+      "y": 2280,
+      "width": 2560,
+      "height": 560,
+      "label": "6. 3주차 계획: 전자인계서 상태 흐름 (아직 구현 전)",
+      "color": "3"
+    },
+    {
+      "id": "m0",
+      "type": "text",
+      "x": 40,
+      "y": 2370,
+      "width": 360,
+      "height": 120,
+      "text": "### REQUESTED\n배출자가 수거 요청",
+      "color": "3"
+    },
+    {
+      "id": "m1",
+      "type": "text",
+      "x": 550,
+      "y": 2370,
+      "width": 360,
+      "height": 120,
+      "text": "### ASSIGNED\n배차됨",
+      "color": "3"
+    },
+    {
+      "id": "m2",
+      "type": "text",
+      "x": 1060,
+      "y": 2370,
+      "width": 360,
+      "height": 120,
+      "text": "### IN_TRANSIT\n운반 중",
+      "color": "3"
+    },
+    {
+      "id": "m3",
+      "type": "text",
+      "x": 1570,
+      "y": 2370,
+      "width": 360,
+      "height": 120,
+      "text": "### RECEIVED\n입고 + 계근",
+      "color": "3"
+    },
+    {
+      "id": "m4",
+      "type": "text",
+      "x": 2080,
+      "y": 2370,
+      "width": 360,
+      "height": 120,
+      "text": "### PROCESSED\n처리 완료",
+      "color": "3"
+    },
+    {
+      "id": "mc",
+      "type": "text",
+      "x": 295,
+      "y": 2650,
+      "width": 360,
+      "height": 120,
+      "text": "### CANCELLED\n취소",
+      "color": "1"
+    },
+    {
+      "id": "mr",
+      "type": "text",
+      "x": 1570,
+      "y": 2650,
+      "width": 360,
+      "height": 120,
+      "text": "### REJECTED\n반려",
+      "color": "1"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e0",
+      "fromNode": "w1",
+      "fromSide": "right",
+      "toNode": "w2",
+      "toSide": "left"
+    },
+    {
+      "id": "e1",
+      "fromNode": "w2",
+      "fromSide": "right",
+      "toNode": "w3",
+      "toSide": "left"
+    },
+    {
+      "id": "e2",
+      "fromNode": "w3",
+      "fromSide": "right",
+      "toNode": "w4",
+      "toSide": "left"
+    },
+    {
+      "id": "e3",
+      "fromNode": "w4",
+      "fromSide": "right",
+      "toNode": "w5",
+      "toSide": "left"
+    },
+    {
+      "id": "e4",
+      "fromNode": "w5",
+      "fromSide": "right",
+      "toNode": "w6",
+      "toSide": "left"
+    },
+    {
+      "id": "e5",
+      "fromNode": "w6",
+      "fromSide": "right",
+      "toNode": "w7",
+      "toSide": "left"
+    },
+    {
+      "id": "e6",
+      "fromNode": "w7",
+      "fromSide": "right",
+      "toNode": "w8",
+      "toSide": "left"
+    },
+    {
+      "id": "e7",
+      "fromNode": "board",
+      "fromSide": "right",
+      "toNode": "auth",
+      "toSide": "left",
+      "label": "6"
+    },
+    {
+      "id": "e8",
+      "fromNode": "feedback",
+      "fromSide": "right",
+      "toNode": "auth",
+      "toSide": "left",
+      "label": "5"
+    },
+    {
+      "id": "e9",
+      "fromNode": "feedback",
+      "fromSide": "right",
+      "toNode": "catalog",
+      "toSide": "left",
+      "label": "2"
+    },
+    {
+      "id": "e10",
+      "fromNode": "auth",
+      "fromSide": "right",
+      "toNode": "region",
+      "toSide": "left",
+      "label": "5"
+    },
+    {
+      "id": "e11",
+      "fromNode": "catalog",
+      "fromSide": "right",
+      "toNode": "region",
+      "toSide": "left",
+      "label": "6"
+    },
+    {
+      "id": "e12",
+      "fromNode": "lc",
+      "fromSide": "right",
+      "toNode": "as",
+      "toSide": "left"
+    },
+    {
+      "id": "e13",
+      "fromNode": "jf",
+      "fromSide": "right",
+      "toNode": "ts",
+      "toSide": "left"
+    },
+    {
+      "id": "e14",
+      "fromNode": "as",
+      "fromSide": "bottom",
+      "toNode": "ts",
+      "toSide": "top"
+    },
+    {
+      "id": "e15",
+      "fromNode": "as",
+      "fromSide": "right",
+      "toNode": "rl",
+      "toSide": "left"
+    },
+    {
+      "id": "e16",
+      "fromNode": "ts",
+      "fromSide": "right",
+      "toNode": "rd",
+      "toSide": "left"
+    },
+    {
+      "id": "e17",
+      "fromNode": "rl",
+      "fromSide": "bottom",
+      "toNode": "rd",
+      "toSide": "top"
+    },
+    {
+      "id": "e18",
+      "fromNode": "fe",
+      "fromSide": "right",
+      "toNode": "app",
+      "toSide": "left",
+      "label": "/api"
+    },
+    {
+      "id": "e19",
+      "fromNode": "app",
+      "fromSide": "right",
+      "toNode": "db",
+      "toSide": "left"
+    },
+    {
+      "id": "e20",
+      "fromNode": "app",
+      "fromSide": "right",
+      "toNode": "redis",
+      "toSide": "left"
+    },
+    {
+      "id": "e21",
+      "fromNode": "prom",
+      "fromSide": "top",
+      "toNode": "app",
+      "toSide": "bottom",
+      "label": "수집"
+    },
+    {
+      "id": "e22",
+      "fromNode": "graf",
+      "fromSide": "right",
+      "toNode": "prom",
+      "toSide": "left"
+    },
+    {
+      "id": "e23",
+      "fromNode": "m0",
+      "fromSide": "right",
+      "toNode": "m1",
+      "toSide": "left",
+      "label": "배차"
+    },
+    {
+      "id": "e24",
+      "fromNode": "m1",
+      "fromSide": "right",
+      "toNode": "m2",
+      "toSide": "left",
+      "label": "인수"
+    },
+    {
+      "id": "e25",
+      "fromNode": "m2",
+      "fromSide": "right",
+      "toNode": "m3",
+      "toSide": "left",
+      "label": "입고 + 계근"
+    },
+    {
+      "id": "e26",
+      "fromNode": "m3",
+      "fromSide": "right",
+      "toNode": "m4",
+      "toSide": "left",
+      "label": "처리"
+    },
+    {
+      "id": "e27",
+      "fromNode": "m0",
+      "fromSide": "bottom",
+      "toNode": "mc",
+      "toSide": "top",
+      "label": "취소",
+      "color": "1"
+    },
+    {
+      "id": "e28",
+      "fromNode": "m1",
+      "fromSide": "bottom",
+      "toNode": "mc",
+      "toSide": "top",
+      "label": "취소",
+      "color": "1"
+    },
+    {
+      "id": "e29",
+      "fromNode": "m3",
+      "fromSide": "bottom",
+      "toNode": "mr",
+      "toSide": "top",
+      "label": "반려",
+      "color": "1"
+    }
+  ]
+}
