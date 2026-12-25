@@ -35,8 +35,9 @@ public class DispatchController {
 
     @GetMapping("/unassigned")
     @PreAuthorize("hasAnyRole('ADMIN', 'TRANSPORTER_STAFF')")
-    public ResponseEntity<List<ManifestSummary>> unassigned(@RequestParam(required = false) Long processorId) {
-        return ResponseEntity.ok(dispatchService.unassigned(processorId));
+    public ResponseEntity<List<ManifestSummary>> unassigned(@RequestParam(required = false) Long processorId,
+                                                            @RequestParam(required = false) String date) { // 틀리면 400 INVALID_INPUT
+        return ResponseEntity.ok(dispatchService.unassigned(processorId, date));
     }
 
     @PostMapping

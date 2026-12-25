@@ -27,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -40,7 +41,8 @@ import java.util.Set;
  * 배차: 조회 · 빈 배차 · 자동 배차 · 수동 배정(정지점 추가 · 삭제) · 확정.
  * 검사 순서 (docs/w4-api-contract.md §4c-2, W3 와 같은 원칙):
  * 401(Security entryPoint) → 404 → 403 → 400 INVALID_INPUT
- * → 409 ILLEGAL_TRANSITION · ALREADY_DISPATCHED · CAPACITY_EXCEEDED · NOTHING_TO_DISPATCH → 409 CONCURRENT_MODIFICATION.
+ * → 409 ILLEGAL_TRANSITION → ALREADY_DISPATCHED → CAPACITY_EXCEEDED → TIME_WINDOW_VIOLATION → NOTHING_TO_DISPATCH
+ * → 409 CONCURRENT_MODIFICATION (§4f-8).
  * 그래서 역할 · 소속 검사는 컨트롤러 @PreAuthorize 가 아니라 배차 · 차량을 읽은 뒤 여기서 한다.
  */
 @Service
@@ -72,11 +74,12 @@ public class DispatchService {
     }
 
     /**
-     * GET /api/dispatches/unassigned?processorId= (§4b-1, §4c-5): REQUESTED 이면서 어느 배차에도 없는 인계서, id 오름차순.
-     * 역할(ADMIN · TRANSPORTER_STAFF)은 컨트롤러가 본다. W3 의 당사자 제한은 적용하지 않는다.
+     * GET /api/dispatches/unassigned?processorId=&date= (§4b-1, §4c-5, §4e): REQUESTED 이면서 어느 배차에도 없는 인계서, id 오름차순.
+     * date 가 있으면 pickupDate 가 null 이거나 그날인 것만. 역할(ADMIN · TRANSPORTER_STAFF)은 컨트롤러가 본다. W3 의 당사자 제한은 적용하지 않는다.
      */
-    public List<ManifestSummary> unassigned(Long processorId) {
-        List<Long> requested = manifestPort.findRequested(processorId).stream().map(DispatchableManifest::id).toList();
+    public List<ManifestSummary> unassigned(Long processorId, String dateParam) {
+        LocalDate date = (dateParam == null) ? null : parseDate(dateParam);  // 400
+        List<Long> requested = manifestPort.findRequested(processorId, date).stream().map(DispatchableManifest::id).toList();
         if (requested.isEmpty()) return List.of();
         Set<Long> dispatched = new HashSet<>(routeStopRepository.findDispatchedAmong(requested));
         return manifestPort.summaries(requested.stream().filter(id -> !dispatched.contains(id)).toList());
@@ -107,7 +110,8 @@ public class DispatchService {
     // ───────────────────────── 자동 배차 ─────────────────────────
 
     /**
-     * POST /api/dispatches/plan (ADMIN). 대상 = 그 처리 회사의 REQUESTED 인계서 중 어느 배차에도 없는 것(날짜 무관, §4b-2).
+     * POST /api/dispatches/plan (ADMIN). 대상 = 그 처리 회사의 REQUESTED 인계서 중 어느 배차에도 없고 pickupDate 가 null 이거나 운행일인 것 (§4e).
+     * timeWindows(기본 true)면 시간창 · 근무 시간을 지키며 짠다. stats 의 *WithoutTw 는 같은 입력을 시간창 없이 돌린 결과.
      * 같은 날짜 · 차량의 PLANNED 배차는 지우고 새로 짜고(그 안의 인계서도 다시 대상), CONFIRMED · DONE 차량은 뺀다.
      * 다 못 실으면 오류가 아니라 실을 수 있는 만큼 만들고 나머지를 unassigned 로 준다.
      */
@@ -132,7 +136,7 @@ public class DispatchService {
         Set<Long> freed = new HashSet<>();
         for (Dispatch d : replaced) freed.addAll(d.manifestIds());
 
-        List<DispatchableManifest> requested = manifestPort.findRequested(processor.id());
+        List<DispatchableManifest> requested = manifestPort.findRequested(processor.id(), date);
         Set<Long> dispatched = requested.isEmpty() ? new HashSet<>()
                 : new HashSet<>(routeStopRepository.findDispatchedAmong(requested.stream().map(DispatchableManifest::id).toList()));
         dispatched.removeAll(freed);
@@ -152,29 +156,37 @@ public class DispatchService {
         for (DispatchableManifest m : targets) {
             CompanyLocation e = emitters.get(m.emitterId());
             if (e == null || !e.hasCoordinates()) unassigned.add(m.id()); // 좌표 없는 배출 회사는 경로에 넣을 수 없다
-            else stops.add(new RoutePlanner.Stop(m.id(), new Location(e.lat(), e.lng()), m.declaredKg().doubleValue()));
+            else stops.add(stop(m, new Location(e.lat(), e.lng())));
         }
+        int noCoordinates = unassigned.size();
         List<Vehicle> available = fleet.stream().filter(v -> !locked.contains(v.getId())).toList();
-        RoutePlanner.AutoPlan plan = planner.plan(available, location(processor), stops, date);
+        RoutePlanner.AutoPlan plan = planner.plan(available, location(processor), stops, date, request.useTimeWindows());
         unassigned.addAll(plan.unassigned());
         unassigned.sort(Long::compareTo);
 
         Map<Long, BigDecimal> kg = new HashMap<>();
         for (DispatchableManifest m : targets) kg.put(m.id(), m.declaredKg());
         List<Dispatch> created = new ArrayList<>();
+        long waitMinutes = 0;
         for (RoutePlanner.Route route : plan.routes()) {
             Dispatch d = Dispatch.plan(route.vehicle(), date, processor.id());
-            d.applyRoute(route.manifestIds(), route.etas(), sum(route.manifestIds(), kg), route.totalMeters());
+            d.applyRoute(route.manifestIds(), route.times(), sum(route.manifestIds(), kg), route.totalMeters(), route.processorArrival());
             created.add(dispatchRepository.save(d));
+            waitMinutes += route.waitMinutes();
         }
         flushNew();
         return new DispatchDTO.PlanResult(date, assembler.views(created), unassigned,
-                new DispatchDTO.PlanStats(plan.totalMeters(), created.size(), plan.elapsedMs(), plan.savingsOnlyMeters()));
+                new DispatchDTO.PlanStats(plan.totalMeters(), created.size(), plan.elapsedMs(), plan.savingsOnlyMeters(),
+                        plan.vehicleCountWithoutTw(), plan.totalMetersWithoutTw(), waitMinutes,
+                        unassigned.size(), noCoordinates + plan.unassignedCountWithoutTw()));
     }
 
     // ───────────────────────── 수동 배정 ─────────────────────────
 
-    /** POST /api/dispatches/{id}/stops : seq 가 null 이면 cheapest insertion, 아니면 그 자리(1..n+1). */
+    /**
+     * POST /api/dispatches/{id}/stops : seq 가 null 이면 시간창을 지키는 자리 중 cheapest insertion, 아니면 그 자리(1..n+1).
+     * 넣은 뒤 경로가 시간창 · 근무 시간을 어기면 409 TIME_WINDOW_VIOLATION — timeWindows=false 로 짠 배차도 검사한다 (§4f-6).
+     */
     @Transactional
     public DispatchDTO.DispatchView addStop(Long dispatchId, DispatchDTO.AddStopRequest request, AuthenticatedActor actor) {
         Dispatch dispatch = loadDispatch(dispatchId);                         // 404
@@ -187,6 +199,9 @@ public class DispatchService {
         if (manifest == null) throw Dispatches.invalid("manifestId " + request.manifestId() + " 인계서가 없습니다.");
         if (!manifest.processorId().equals(dispatch.getProcessorId())) {
             throw Dispatches.invalid("인계서의 처리 회사가 배차의 처리 회사와 다릅니다.");
+        }
+        if (manifest.pickupDate() != null && !manifest.pickupDate().equals(dispatch.getDate())) { // §4f-7
+            throw Dispatches.invalid("인계서의 수거 희망일 " + manifest.pickupDate() + " 이 배차 운행일 " + dispatch.getDate() + " 과 다릅니다.");
         }
         int size = dispatch.getStops().size();
         if (request.seq() != null && (request.seq() < 1 || request.seq() > size + 1)) {
@@ -204,20 +219,27 @@ public class DispatchService {
             throw new ApiException(ErrorCode.CAPACITY_EXCEEDED,
                     "적재 " + assigned + "kg 이 차량 용량 " + dispatch.getVehicle().getCapacityKg() + "kg 을 넘습니다.");
         }
-        checkVersion(dispatch, request.version());                            // 409 CONCURRENT_MODIFICATION
 
         List<Long> order = new ArrayList<>(dispatch.manifestIds());
         Map<Long, DispatchableManifest> manifests = new HashMap<>(manifestPort.findManifests(order));
         manifests.put(manifest.id(), manifest);
         Map<Long, CompanyLocation> places = locations(manifests.values(), dispatch.getProcessorId());
         Location processor = location(places.get(dispatch.getProcessorId()));
-        List<Location> current = order.stream().map(id -> stopLocation(manifests.get(id), places)).toList();
+        List<RoutePlanner.Stop> current = order.stream().map(id -> stop(manifests.get(id), places)).toList();
         int index = (request.seq() != null)
                 ? request.seq() - 1
-                : planner.cheapestIndex(dispatch.getVehicle(), processor, current, stopLocation(manifest, places));
+                : planner.cheapestFeasibleIndex(dispatch.getVehicle(), processor, current, stop(manifest, places));
+        if (index < 0) {                                                       // 409 TIME_WINDOW_VIOLATION
+            throw new ApiException(ErrorCode.TIME_WINDOW_VIOLATION,
+                    "인계서 " + manifest.id() + " 를 시간창 · 근무 시간을 지키며 넣을 자리가 없습니다.");
+        }
         order.add(index, manifest.id());
+        RoutePlanner.Route route = planner.route(dispatch.getVehicle(), processor,
+                order.stream().map(id -> stop(manifests.get(id), places)).toList(), dispatch.getDate());
+        if (route.violation() != null) throw timeWindowViolation(route.violation());
+        checkVersion(dispatch, request.version());                            // 409 CONCURRENT_MODIFICATION
 
-        reroute(dispatch, order, manifests, places, processor);
+        apply(dispatch, route, manifests);
         flushNew();
         return assembler.view(dispatch);
     }
@@ -302,13 +324,39 @@ public class DispatchService {
 
     // ───────────────────────── helpers ─────────────────────────
 
+    /** 남은 순서 그대로 다시 잰다. 빼기 · 취소는 시간창을 어겨도 막지 않는다(이미 늦던 경로일 수 있다). */
     private void reroute(Dispatch dispatch, List<Long> order, Map<Long, DispatchableManifest> manifests,
                          Map<Long, CompanyLocation> places, Location processor) {
-        List<Location> stops = order.stream().map(id -> stopLocation(manifests.get(id), places)).toList();
-        RoutePlanner.Route route = planner.route(dispatch.getVehicle(), processor, order, stops, dispatch.getDate());
+        RoutePlanner.Route route = planner.route(dispatch.getVehicle(), processor,
+                order.stream().map(id -> stop(manifests.get(id), places)).toList(), dispatch.getDate());
+        apply(dispatch, route, manifests);
+    }
+
+    private static void apply(Dispatch dispatch, RoutePlanner.Route route, Map<Long, DispatchableManifest> manifests) {
         Map<Long, BigDecimal> kg = new HashMap<>();
         manifests.values().forEach(m -> kg.put(m.id(), m.declaredKg()));
-        dispatch.applyRoute(order, route.etas(), sum(order, kg), route.totalMeters());
+        dispatch.applyRoute(route.manifestIds(), route.times(), sum(route.manifestIds(), kg), route.totalMeters(),
+                route.processorArrival());
+    }
+
+    private static final DateTimeFormatter HHMM = DateTimeFormatter.ofPattern("HH:mm");
+
+    /** 409 메시지: 어느 정지점이 몇 분 늦는지 (§4e) */
+    private static ApiException timeWindowViolation(RoutePlanner.Violation v) {
+        String where = (v.manifestId() == null)
+                ? "처리시설 도착 " + v.arrival().format(HHMM) + " 이 차량 근무 종료 " + v.limit().format(HHMM)
+                : "정지점 seq " + (v.index() + 1) + " (인계서 " + v.manifestId() + ") 도착 " + v.arrival().format(HHMM)
+                  + " 이 시간창 마감 " + v.limit().format(HHMM);
+        return new ApiException(ErrorCode.TIME_WINDOW_VIOLATION, where + " 보다 " + v.lateMinutes() + "분 늦습니다.");
+    }
+
+    private static RoutePlanner.Stop stop(DispatchableManifest m, Location location) {
+        return new RoutePlanner.Stop(m.id(), location, m.declaredKg().doubleValue(),
+                m.windowOpen(), m.windowClose(), m.serviceMinutes());
+    }
+
+    private static RoutePlanner.Stop stop(DispatchableManifest m, Map<Long, CompanyLocation> places) {
+        return stop(m, stopLocation(m, places));
     }
 
     private Map<Long, CompanyLocation> locations(Iterable<DispatchableManifest> manifests, Long processorId) {

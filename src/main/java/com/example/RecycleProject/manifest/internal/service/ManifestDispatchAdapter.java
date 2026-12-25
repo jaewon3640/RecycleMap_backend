@@ -3,12 +3,15 @@ package com.example.RecycleProject.manifest.internal.service;
 import com.example.RecycleProject.auth.AuthenticatedActor;
 import com.example.RecycleProject.common.exception.ApiException;
 import com.example.RecycleProject.common.exception.ErrorCode;
+import com.example.RecycleProject.company.CompanyQueryPort;
+import com.example.RecycleProject.company.PickupDefaults;
 import com.example.RecycleProject.manifest.DispatchableManifest;
 import com.example.RecycleProject.manifest.ManifestDispatchPort;
 import com.example.RecycleProject.manifest.ManifestStatus;
 import com.example.RecycleProject.manifest.ManifestSummary;
 import com.example.RecycleProject.manifest.internal.domain.Manifest;
 import com.example.RecycleProject.manifest.internal.domain.ManifestStatusChanged;
+import com.example.RecycleProject.manifest.internal.domain.Pickup;
 import com.example.RecycleProject.manifest.internal.repository.ManifestRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -16,6 +19,7 @@ import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -34,18 +38,17 @@ class ManifestDispatchAdapter implements ManifestDispatchPort {
     private final ManifestRepository manifestRepository;
     private final ManifestViewAssembler assembler;
     private final ApplicationEventPublisher events;
+    private final CompanyQueryPort companyQueryPort;
 
     @Override
-    public List<DispatchableManifest> findRequested(Long processorId) {
-        return manifestRepository.findByStatusForProcessor(ManifestStatus.REQUESTED, processorId).stream()
-                .map(ManifestDispatchAdapter::view).toList();
+    public List<DispatchableManifest> findRequested(Long processorId, LocalDate date) {
+        return views(manifestRepository.findByStatusForProcessor(ManifestStatus.REQUESTED, processorId, date));
     }
 
     @Override
     public Map<Long, DispatchableManifest> findManifests(Collection<Long> manifestIds) {
         if (manifestIds.isEmpty()) return Map.of();
-        return manifestRepository.findAllById(manifestIds).stream()
-                .map(ManifestDispatchAdapter::view)
+        return views(manifestRepository.findAllById(manifestIds)).stream()
                 .collect(Collectors.toMap(DispatchableManifest::id, Function.identity()));
     }
 
@@ -71,7 +74,15 @@ class ManifestDispatchAdapter implements ManifestDispatchPort {
         events.publishEvent(changed);
     }
 
-    private static DispatchableManifest view(Manifest m) {
-        return new DispatchableManifest(m.getId(), m.getEmitterId(), m.getProcessorId(), m.getDeclaredKg(), m.getStatus());
+    /** 배출 회사 기본 시간창은 한 번에 모아 읽는다. */
+    private List<DispatchableManifest> views(List<Manifest> manifests) {
+        if (manifests.isEmpty()) return List.of();
+        Map<Long, PickupDefaults> defaults = companyQueryPort.findPickupDefaults(
+                manifests.stream().map(Manifest::getEmitterId).collect(Collectors.toSet()));
+        return manifests.stream().map(m -> {
+            Pickup p = Pickup.of(m, defaults.get(m.getEmitterId()));
+            return new DispatchableManifest(m.getId(), m.getEmitterId(), m.getProcessorId(), m.getDeclaredKg(), m.getStatus(),
+                    p.date(), p.open(), p.close(), p.serviceMinutes());
+        }).toList();
     }
 }

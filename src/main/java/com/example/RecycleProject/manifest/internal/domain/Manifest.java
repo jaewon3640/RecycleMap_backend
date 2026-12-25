@@ -11,7 +11,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Set;
@@ -54,6 +56,19 @@ public class Manifest {
     @Column(length = 500)
     private String memo;
 
+    /** 수거 희망일 (null = 날짜 무관) · 시간창 · 상차 시간 (null = 배출 회사 기본값). §4e */
+    @Column(name = "pickup_date")
+    private LocalDate pickupDate;
+
+    @Column(name = "window_open")
+    private LocalTime windowOpen;
+
+    @Column(name = "window_close")
+    private LocalTime windowClose;
+
+    @Column(name = "service_minutes")
+    private Integer serviceMinutes;
+
     @Version
     @Column(nullable = false)
     private Long version;
@@ -85,6 +100,15 @@ public class Manifest {
         m.memo = memo;
         m.status = ManifestStatus.REQUESTED;
         return m;
+    }
+
+    /** 수거 조건 (생성 때만, 검사는 서비스가 회사 기본값과 합쳐서 한다). null 은 "회사 기본값 / 날짜 무관". */
+    public Manifest withPickup(LocalDate pickupDate, LocalTime windowOpen, LocalTime windowClose, Integer serviceMinutes) {
+        this.pickupDate = pickupDate;
+        this.windowOpen = windowOpen;
+        this.windowClose = windowClose;
+        this.serviceMinutes = serviceMinutes;
+        return this;
     }
 
     public ManifestStatusChanged requestedEvent(AuthenticatedActor actor) {

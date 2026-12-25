@@ -53,6 +53,7 @@ public enum ErrorCode {
     CAPACITY_EXCEEDED(HttpStatus.CONFLICT, "차량 적재 용량을 넘습니다."),
     ALREADY_DISPATCHED(HttpStatus.CONFLICT, "이미 배차되었습니다."),
     NOTHING_TO_DISPATCH(HttpStatus.CONFLICT, "배차할 인계서가 없습니다."),
+    TIME_WINDOW_VIOLATION(HttpStatus.CONFLICT, "수거 시간창 또는 차량 근무 시간을 지킬 수 없습니다."),
 
     // 500
     SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다.");

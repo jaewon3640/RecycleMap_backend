@@ -55,7 +55,7 @@ class DispatchViewAssembler {
                 vehicles.stream().map(Vehicle::getTransporterId).toList());
         return vehicles.stream()
                 .map(v -> new DispatchDTO.VehicleView(v.getId(), ref(companies.get(v.getTransporterId()), v.getTransporterId()),
-                        v.getPlate(), v.getCapacityKg(), depot(v)))
+                        v.getPlate(), v.getCapacityKg(), depot(v), v.getShiftStart(), v.getShiftEnd()))
                 .toList();
     }
 
@@ -73,7 +73,7 @@ class DispatchViewAssembler {
                 : new DispatchDTO.ProcessorView(p.id(), p.name(), p.lat(), p.lng());
 
         return new DispatchDTO.DispatchView(d.getId(), d.getDate(), d.getStatus(), d.getVersion(), vehicle,
-                d.getAssignedKg(), d.getTotalMeters(), stops, processor);
+                d.getAssignedKg(), d.getTotalMeters(), stops, processor, Dispatches.toOffset(d.getProcessorArrival()));
     }
 
     private static DispatchDTO.StopView stop(RouteStop s, Map<Long, DispatchableManifest> manifests,
@@ -84,7 +84,10 @@ class DispatchViewAssembler {
                 (m == null) ? null : ref(e, m.emitterId()),
                 (e == null) ? null : e.lat(), (e == null) ? null : e.lng(),
                 (m == null) ? null : m.declaredKg(),
-                Dispatches.toOffset(s.getEta()));
+                Dispatches.toOffset(s.getEta()),
+                Dispatches.toOffset(s.getArrival()), Dispatches.toOffset(s.getEta()), Dispatches.toOffset(s.getDeparture()),
+                (m == null) ? null : new DispatchDTO.Window(m.windowOpen(), m.windowClose()),
+                s.getWaitMinutes());
     }
 
     private static DispatchDTO.Ref ref(CompanyLocation c, Long id) {

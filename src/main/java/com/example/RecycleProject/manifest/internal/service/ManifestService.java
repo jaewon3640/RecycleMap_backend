@@ -7,12 +7,14 @@ import com.example.RecycleProject.common.exception.ErrorCode;
 import com.example.RecycleProject.company.CompanyQueryPort;
 import com.example.RecycleProject.company.CompanyRole;
 import com.example.RecycleProject.company.CompanyView;
+import com.example.RecycleProject.company.PickupDefaults;
 import com.example.RecycleProject.manifest.DispatchMembershipPort;
 import com.example.RecycleProject.manifest.ManifestCancelled;
 import com.example.RecycleProject.manifest.ManifestStatus;
 import com.example.RecycleProject.manifest.internal.domain.Manifest;
 import com.example.RecycleProject.manifest.internal.domain.ManifestStatusChanged;
 import com.example.RecycleProject.manifest.internal.domain.Manifests;
+import com.example.RecycleProject.manifest.internal.domain.Pickup;
 import com.example.RecycleProject.manifest.internal.domain.Weighing;
 import com.example.RecycleProject.manifest.internal.dto.ManifestDTO;
 import com.example.RecycleProject.manifest.internal.repository.ManifestRepository;
@@ -66,9 +68,16 @@ public class ManifestService {
         if (declaredKg.signum() == 0) throw Manifests.invalid("declaredKg 는 0보다 커야 합니다.");
         requireCompany(request.processorId(), CompanyRole.PROCESSOR, "processorId");
         checkMemo(request.memo());
+        Integer serviceMinutes = serviceMinutes(request.serviceMinutes());
+        PickupDefaults defaults = companyQueryPort.findPickupDefaults(List.of(emitter.id())).get(emitter.id());
+        Pickup pickup = Pickup.of(request.pickupDate(), request.windowOpen(), request.windowClose(), serviceMinutes, defaults);
+        if (!pickup.open().isBefore(pickup.close())) { // 한쪽만 준 경우도 회사 기본값을 채운 뒤 본다 (§4f-1)
+            throw Manifests.invalid("시간창 " + pickup.open() + " ~ " + pickup.close() + " 은(는) 시작이 끝보다 빨라야 합니다 (빈 쪽은 회사 기본값).");
+        }
 
         Manifest manifest = manifestRepository.save(
-                Manifest.request(emitter.id(), request.processorId(), request.wasteTypeId(), declaredKg, request.memo()));
+                Manifest.request(emitter.id(), request.processorId(), request.wasteTypeId(), declaredKg, request.memo())
+                        .withPickup(request.pickupDate(), request.windowOpen(), request.windowClose(), serviceMinutes));
         events.publishEvent(manifest.requestedEvent(actor));
         flush();
         return assembler.detail(manifest, actor);
@@ -203,6 +212,15 @@ public class ManifestService {
         if (!manifest.getVersion().equals(expected)) {
             throw new ApiException(ErrorCode.CONCURRENT_MODIFICATION);
         }
+    }
+
+    /** serviceMinutes: 선택, 1 이상 정수 (0 · 음수 · 소수는 400, §4f-2). 하루(1440분)를 넘을 수 없다. */
+    private static Integer serviceMinutes(BigDecimal value) {
+        if (value == null) return null;
+        if (value.signum() <= 0 || value.stripTrailingZeros().scale() > 0 || value.compareTo(BigDecimal.valueOf(1440)) > 0) {
+            throw Manifests.invalid("serviceMinutes 는 1 이상 1440 이하의 정수입니다.");
+        }
+        return value.intValueExact();
     }
 
     private static void checkMemo(String memo) {

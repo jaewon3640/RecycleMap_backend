@@ -6,7 +6,11 @@ import com.example.RecycleProject.manifest.ManifestSummary;
 import com.example.RecycleProject.manifest.ManifestSummary.CompanyRef;
 import com.example.RecycleProject.manifest.internal.domain.WeighingSource;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -17,7 +21,20 @@ public final class ManifestDTO {
     }
 
     // ── 요청 ──
-    public record CreateRequest(Long wasteTypeId, BigDecimal declaredKg, Long processorId, String memo) {
+    /**
+     * pickupDate · windowOpen · windowClose("HH:mm") · serviceMinutes 는 선택 (w4 §4e · §4f). 빈 값은 배출 회사 기본값.
+     * serviceMinutes 는 소수를 400 으로 막으려고 BigDecimal 로 받는다(정수 필드면 Jackson 이 1.5 → 1 로 바꿔 버린다).
+     */
+    public record CreateRequest(Long wasteTypeId, BigDecimal declaredKg, Long processorId, String memo,
+                                LocalDate pickupDate,
+                                @JsonFormat(pattern = "HH:mm") LocalTime windowOpen,
+                                @JsonFormat(pattern = "HH:mm") LocalTime windowClose,
+                                BigDecimal serviceMinutes) {
+
+        /** W3 형식 (수거 조건 없이) */
+        public CreateRequest(Long wasteTypeId, BigDecimal declaredKg, Long processorId, String memo) {
+            this(wasteTypeId, declaredKg, processorId, memo, null, null, null, null);
+        }
     }
 
     public record TransitionRequest(ManifestStatus to, String memo, Long transporterId, Long version) {
@@ -44,7 +61,8 @@ public final class ManifestDTO {
                          BigDecimal declaredKg, BigDecimal netKg,
                          OffsetDateTime createdAt, OffsetDateTime updatedAt,
                          Long version, String memo, WeighingView weighing, List<HistoryView> history,
-                         List<ManifestStatus> allowedTransitions, boolean canWeigh) {
+                         List<ManifestStatus> allowedTransitions, boolean canWeigh,
+                         LocalDate pickupDate, ManifestSummary.Window window, int serviceMinutes) {
     }
 
     /** 목록: 마지막 페이지면 nextCursor = null (계약 §4b-5) */

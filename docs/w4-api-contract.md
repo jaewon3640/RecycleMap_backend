@@ -146,7 +146,7 @@
 1. 시간창은 한쪽만 줘도 된다. 빈 쪽은 회사 기본값으로 채우고, 채운 결과가 `open ≥ close`이면 400 `INVALID_INPUT`.
 2. `serviceMinutes`는 1 이상 정수(0·음수·소수는 400). 지난 `pickupDate`는 막지 않는다.
 3. 차고 출발 시각 = 차량 `shiftStart`. (1차의 09:00 고정을 대체)
-4. `Dispatch`에 `processorArrival`(처리시설 도착 시각) 추가.
+4. `Dispatch`에 `processorArrival`(처리시설 도착 시각) 추가. 정지점이 없으면 `null`.
 5. `stats`에 `unassignedCount`, `unassignedCountWithoutTw` 추가. 거리 비교는 실은 건수가 같을 때만 공정하므로 화면은 건수가 다르면 안내한다.
 6. `timeWindows=false`로 짠 배차도 수동 배정 때는 시간창을 검사한다(늦는 정지점이 이미 있으면 409가 날 수 있음, 정상).
 7. 수동 배정 때 인계서 `pickupDate`가 있고 배차 `date`와 다르면 400 `INVALID_INPUT`.

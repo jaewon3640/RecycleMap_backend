@@ -56,6 +56,10 @@ public class Dispatch {
     @Column(name = "total_meters", nullable = false)
     private long totalMeters;
 
+    /** 처리시설 도착 (정지점이 없으면 null, §4f-4) */
+    @Column(name = "processor_arrival")
+    private LocalDateTime processorArrival;
+
     @Version
     @Column(nullable = false)
     private Long version;
@@ -106,12 +110,14 @@ public class Dispatch {
     }
 
     /**
-     * 정지점을 orderedManifestIds 순서(seq 1..n)로 맞춘다. 남는 정지점 행은 그대로 고쳐 쓰고(UPDATE),
+     * 정지점을 orderedManifestIds 순서(seq 1..n)로 맞추고 시간표를 적는다. 남는 정지점 행은 그대로 고쳐 쓰고(UPDATE),
      * 빠진 것만 지우고 새것만 넣는다 — route_stop.manifest_id UNIQUE 가 있어 같은 인계서를 지웠다 다시 넣지 않기 위해서다.
+     * processorArrival 은 정지점이 없으면 null.
      */
-    public void applyRoute(List<Long> orderedManifestIds, List<LocalDateTime> etas, BigDecimal assignedKg, long totalMeters) {
+    public void applyRoute(List<Long> orderedManifestIds, List<StopTime> times, BigDecimal assignedKg, long totalMeters,
+                           LocalDateTime processorArrival) {
         checkEditable();
-        if (orderedManifestIds.size() != etas.size()) throw new IllegalArgumentException("ids/etas size mismatch");
+        if (orderedManifestIds.size() != times.size()) throw new IllegalArgumentException("ids/times size mismatch");
         Map<Long, RouteStop> existing = new HashMap<>();
         for (RouteStop s : stops) existing.put(s.getManifestId(), s);
         stops.removeIf(s -> !orderedManifestIds.contains(s.getManifestId()));
@@ -122,11 +128,12 @@ public class Dispatch {
                 stop = RouteStop.of(this, manifestId);
                 stops.add(stop);
             }
-            stop.place(k + 1, etas.get(k));
+            stop.place(k + 1, times.get(k));
         }
         stops.sort(Comparator.comparingInt(RouteStop::getSeq));
         this.assignedKg = assignedKg.setScale(1);
         this.totalMeters = totalMeters;
+        this.processorArrival = orderedManifestIds.isEmpty() ? null : processorArrival;
         touch();
     }
 

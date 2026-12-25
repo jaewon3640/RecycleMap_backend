@@ -2,6 +2,7 @@ package com.example.RecycleProject.manifest;
 
 import com.example.RecycleProject.auth.AuthenticatedActor;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -12,8 +13,11 @@ import java.util.Map;
  */
 public interface ManifestDispatchPort {
 
-    /** REQUESTED 인계서, id 오름차순. processorId 가 null 이면 모든 처리 회사. */
-    List<DispatchableManifest> findRequested(Long processorId);
+    /**
+     * REQUESTED 인계서, id 오름차순. processorId 가 null 이면 모든 처리 회사.
+     * date 가 있으면 pickupDate 가 null 이거나 date 와 같은 것만 (w4 §4e), null 이면 날짜 무관 전체.
+     */
+    List<DispatchableManifest> findRequested(Long processorId, LocalDate date);
 
     /** id → 인계서. 없는 id 는 결과에 없다. */
     Map<Long, DispatchableManifest> findManifests(Collection<Long> manifestIds);

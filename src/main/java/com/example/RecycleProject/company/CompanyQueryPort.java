@@ -14,4 +14,7 @@ public interface CompanyQueryPort {
 
     /** id → 사업장 위치. 없는 id 는 결과에 없다. */
     Map<Long, CompanyLocation> findLocations(Collection<Long> companyIds);
+
+    /** id → 기본 수거 시간창 · 상차 시간 (§4e). 없는 id 는 결과에 없다. */
+    Map<Long, PickupDefaults> findPickupDefaults(Collection<Long> companyIds);
 }

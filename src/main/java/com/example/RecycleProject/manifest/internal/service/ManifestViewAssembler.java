@@ -7,10 +7,12 @@ import com.example.RecycleProject.catalog.WasteTypeQueryPort;
 import com.example.RecycleProject.catalog.WasteTypeView;
 import com.example.RecycleProject.company.CompanyQueryPort;
 import com.example.RecycleProject.company.CompanyView;
+import com.example.RecycleProject.company.PickupDefaults;
 import com.example.RecycleProject.manifest.ManifestStatus;
 import com.example.RecycleProject.manifest.ManifestSummary;
 import com.example.RecycleProject.manifest.internal.domain.Manifest;
 import com.example.RecycleProject.manifest.internal.domain.ManifestHistory;
+import com.example.RecycleProject.manifest.internal.domain.Pickup;
 import com.example.RecycleProject.manifest.internal.domain.Weighing;
 import com.example.RecycleProject.manifest.internal.dto.ManifestDTO;
 import com.example.RecycleProject.manifest.internal.repository.ManifestHistoryRepository;
@@ -76,29 +78,36 @@ class ManifestViewAssembler {
         return new ManifestDTO.Detail(s.id(), s.status(), s.wasteType(), s.emitter(), s.transporter(), s.processor(),
                 s.declaredKg(), s.netKg(), s.createdAt(), s.updatedAt(),
                 m.getVersion(), m.getMemo(), weighingView, history,
-                new ArrayList<>(m.allowedTransitionsFor(actor)), canWeigh);
+                new ArrayList<>(m.allowedTransitionsFor(actor)), canWeigh,
+                s.pickupDate(), s.window(), s.serviceMinutes());
     }
 
     private ManifestSummary summary(Manifest m, Lookups lookups, Weighing weighing) {
+        Pickup pickup = Pickup.of(m, lookups.pickupDefaults.get(m.getEmitterId()));
         return new ManifestSummary(m.getId(), m.getStatus(), lookups.wasteTypes.get(m.getWasteTypeId()),
                 lookups.company(m.getEmitterId()), lookups.company(m.getTransporterId()), lookups.company(m.getProcessorId()),
                 m.getDeclaredKg(), weighing == null ? null : weighing.getNetKg(),
-                toOffset(m.getCreatedAt()), toOffset(m.getUpdatedAt()));
+                toOffset(m.getCreatedAt()), toOffset(m.getUpdatedAt()),
+                pickup.date(), new ManifestSummary.Window(pickup.open(), pickup.close()), pickup.serviceMinutes());
     }
 
     private Lookups lookups(List<Manifest> manifests) {
         Set<Long> companyIds = new HashSet<>();
         Set<Long> wasteTypeIds = new HashSet<>();
+        Set<Long> emitterIds = new HashSet<>();
         for (Manifest m : manifests) {
+            emitterIds.add(m.getEmitterId());
             companyIds.add(m.getEmitterId());
             companyIds.add(m.getProcessorId());
             if (m.getTransporterId() != null) companyIds.add(m.getTransporterId());
             wasteTypeIds.add(m.getWasteTypeId());
         }
-        return new Lookups(companyQueryPort.findCompanies(companyIds), wasteTypeQueryPort.findWasteTypes(wasteTypeIds));
+        return new Lookups(companyQueryPort.findCompanies(companyIds), wasteTypeQueryPort.findWasteTypes(wasteTypeIds),
+                companyQueryPort.findPickupDefaults(emitterIds));
     }
 
-    private record Lookups(Map<Long, CompanyView> companies, Map<Long, WasteTypeView> wasteTypes) {
+    private record Lookups(Map<Long, CompanyView> companies, Map<Long, WasteTypeView> wasteTypes,
+                           Map<Long, PickupDefaults> pickupDefaults) {
         ManifestSummary.CompanyRef company(Long id) {
             CompanyView c = (id == null) ? null : companies.get(id);
             return (c == null) ? null : new ManifestSummary.CompanyRef(c.id(), c.name());
