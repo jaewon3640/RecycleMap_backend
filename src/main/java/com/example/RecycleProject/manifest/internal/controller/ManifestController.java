@@ -1,7 +1,6 @@
 package com.example.RecycleProject.manifest.internal.controller;
 
 import com.example.RecycleProject.auth.AuthenticatedActor;
-import com.example.RecycleProject.manifest.ManifestStatus;
 import com.example.RecycleProject.manifest.internal.dto.ManifestDTO;
 import com.example.RecycleProject.manifest.internal.service.ManifestService;
 import lombok.RequiredArgsConstructor;
@@ -33,7 +32,7 @@ public class ManifestController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('EMITTER_STAFF', 'TRANSPORTER_STAFF', 'PROCESSOR_STAFF', 'ADMIN')")
-    public ResponseEntity<ManifestDTO.Page> list(@RequestParam(required = false) ManifestStatus status,
+    public ResponseEntity<ManifestDTO.Page> list(@RequestParam(required = false) String status, // 잘못된 값은 서비스에서 400 INVALID_INPUT (계약 §4b-5)
                                                  @RequestParam(required = false) String cursor,
                                                  @RequestParam(required = false) Integer size,
                                                  Authentication authentication) {

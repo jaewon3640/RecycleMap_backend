@@ -72,7 +72,8 @@ public class ManifestService {
     }
 
     /** 목록. 관리자는 전체, 그 외는 내 회사가 당사자인 인계서만. id 내림차순, cursor = 직전 페이지 마지막 id. */
-    public ManifestDTO.Page list(ManifestStatus status, String cursor, Integer size, AuthenticatedActor actor) {
+    public ManifestDTO.Page list(String statusParam, String cursor, Integer size, AuthenticatedActor actor) {
+        ManifestStatus status = parseStatus(statusParam);
         int pageSize = (size == null) ? DEFAULT_SIZE : size;
         if (pageSize < 1 || pageSize > MAX_SIZE) {
             throw Manifests.invalid("size 는 1 이상 " + MAX_SIZE + " 이하입니다.");
@@ -201,6 +202,16 @@ public class ManifestService {
         boolean ok = companyId != null
                 && companyQueryPort.findCompany(companyId).map(c -> c.role() == role).orElse(false);
         if (!ok) throw Manifests.invalid(field + " 가 없거나 " + role + " 사업장이 아닙니다.");
+    }
+
+    /** 생략·빈 값이면 전체. 없는 값이면 400 INVALID_INPUT (전역 타입 변환 오류 INVALID_PARAMETER 가 아니라 계약 §4b-5). */
+    private static ManifestStatus parseStatus(String status) {
+        if (status == null || status.isBlank()) return null;
+        try {
+            return ManifestStatus.valueOf(status);
+        } catch (IllegalArgumentException e) {
+            throw Manifests.invalid("status 값 '" + status + "' 은(는) 유효하지 않습니다.");
+        }
     }
 
     private static long parseCursor(String cursor) {

@@ -372,7 +372,7 @@ class ManifestApiTest extends BaseTest {
     }
 
     @Test
-    @DisplayName("목록: 마지막 페이지는 nextCursor null, size 범위 밖·잘못된 cursor 는 400, 시민은 403")
+    @DisplayName("목록: 마지막 페이지는 nextCursor null, size 범위 밖·잘못된 cursor·없는 status 는 400 INVALID_INPUT, 시민은 403")
     void listEdges() throws Exception {
         perform(get("/api/manifests?size=100"), otherTransporter, null)
                 .andExpect(status().isOk())
@@ -380,6 +380,8 @@ class ManifestApiTest extends BaseTest {
         expectCode(perform(get("/api/manifests?size=101"), admin, null), 400, "INVALID_INPUT");
         expectCode(perform(get("/api/manifests?size=0"), admin, null), 400, "INVALID_INPUT");
         expectCode(perform(get("/api/manifests?cursor=abc"), admin, null), 400, "INVALID_INPUT");
+        expectCode(perform(get("/api/manifests?status=FOO"), admin, null), 400, "INVALID_INPUT");
+        expectCode(perform(get("/api/manifests?status=requested"), emitter, null), 400, "INVALID_INPUT");
         expectCode(perform(get("/api/manifests"), citizen, null), 403, "ACCESS_DENIED");
         mockMvc.perform(get("/api/manifests")).andExpect(status().isUnauthorized());
     }
