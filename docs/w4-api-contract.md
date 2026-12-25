@@ -102,6 +102,14 @@
 3. **빈 배차 만들기 API 추가:** `POST /api/dispatches` 요청 `{ "date": "2026-12-28", "vehicleId": 5, "processorId": 30 }` → 응답 `201` `Dispatch` (`PLANNED`, `stops` 비어 있음). 권한은 수동 배정과 같다(`ADMIN` 또는 그 차량의 운반자). 같은 날짜·차량에 이미 dispatch가 있으면 409 `ALREADY_DISPATCHED`.
 4. **지도:** 프론트는 기존 RegionMap과 같은 OpenLayers + OSM으로 경로 지도를 만든다(카카오 아님). 백엔드 영향 없음.
 
+## 4c. 추가 결정 2 (2026-12-26, 프론트 완료 보고에 대한 답)
+
+1. **`Dispatch.vehicle`에 `depot` 추가:** `"vehicle": { ..., "depot": { "lat": 37.51, "lng": 127.02 } }`. 지도가 차고에서 출발하는 선을 그린다.
+2. **배차 API 검사 순서:** 401 → 404 → 403 → 400 → 409(`ILLEGAL_TRANSITION`, `ALREADY_DISPATCHED`, `CAPACITY_EXCEEDED`, `NOTHING_TO_DISPATCH`) → 409 `CONCURRENT_MODIFICATION`. W3와 같은 원칙.
+3. **400 `INVALID_INPUT` 추가 경우:** 처리 회사가 dispatch와 다른 인계서를 넣을 때, dispatch에 없는 정지점을 뺄 때.
+4. **정지점 없는 배차 확정:** 409 `NOTHING_TO_DISPATCH`.
+5. **`unassigned`의 `processorId`:** 선택 인자. 없으면 모든 처리 회사의 미배정 건.
+
 ## 5. 위치 데이터
 
 - `company`에 이미 `lat`, `lng`가 있다. 수거 지점 = 배출 회사 위치, 하차 = 처리 회사 위치.
