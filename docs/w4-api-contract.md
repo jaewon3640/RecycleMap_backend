@@ -110,6 +110,37 @@
 4. **정지점 없는 배차 확정:** 409 `NOTHING_TO_DISPATCH`.
 5. **`unassigned`의 `processorId`:** 선택 인자. 없으면 모든 처리 회사의 미배정 건.
 
+## 4d. 추가 결정 3 (2026-12-26, 백엔드 1차 보고에 대한 답)
+
+1. 수동 배정 본문의 없는 `manifestId` → 400 `INVALID_INPUT` (경로의 배차·차량 id가 없을 때만 404).
+2. `PLANNED` 배차에 든 인계서:
+   - W3 `/transitions`로 `ASSIGNED`로 바꾸려 하면 409 `ALREADY_DISPATCHED`.
+   - 취소(`CANCELLED`)는 허용한다. 같은 트랜잭션에서 정지점을 빼고 `assignedKg`·`totalMeters`·`seq`를 다시 계산하며 dispatch `version`을 올린다.
+3. `eta`: 운행일 09:00 차고 출발, 30km/h, 상차 시간 없음, 분 단위 반올림. 시간창(2차)에서 바꾼다.
+4. 배차 확정 이력: actor = 확정한 관리자, memo = "배차 #id 확정".
+
+## 4e. W4 2차-2 시간창 (VRPTW) 추가 (2026-12-26)
+
+근거: `implementation-plan.md` §5-2b.
+
+**데이터 (Flyway V4):**
+- `manifest` + `pickup_date`(DATE, null 허용 → null이면 날짜 무관), `window_open`·`window_close`(TIME, null이면 회사 기본값), `service_minutes`(INT, null이면 회사 기본값).
+- `company` + `default_window_open`, `default_window_close`, `default_service_minutes`(배출 회사용, 기본 09:00~18:00, 15분).
+- `vehicle` + `shift_start`(TIME, 기본 09:00), `shift_end`(기본 18:00).
+
+**API 변경 (기존 필드는 그대로, 추가만):**
+- `POST /api/manifests` 요청에 선택 필드 `pickupDate`, `windowOpen`, `windowClose`(`"HH:mm"`), `serviceMinutes`. `windowOpen ≥ windowClose`이면 400 `INVALID_INPUT`.
+- `ManifestSummary`·`ManifestDetail`에 `pickupDate`, `window: { "open": "09:00", "close": "12:00" }`(회사 기본값 적용 후 실제 값), `serviceMinutes`.
+- `GET /api/vehicles` 응답에 `shiftStart`, `shiftEnd`.
+- 자동 배차(`POST /api/dispatches/plan`) 대상: `REQUESTED` 중 `pickupDate`가 null이거나 운행 `date`와 같은 것. 미배정 목록(`GET /api/dispatches/unassigned`)에 선택 인자 `date` 추가(같은 규칙).
+- 자동 배차 요청에 선택 필드 `"timeWindows": true`(기본 true). false면 1차 방식(시간창 무시) — 비교 실험용.
+- `stats`에 `vehicleCountWithoutTw`, `totalMetersWithoutTw`(같은 입력을 시간창 없이 돌린 결과, "시간 제약의 비용"), `waitMinutes`(총 대기 시간) 추가.
+- `stops[]`에 `arrival`(도착), `serviceStart`(대기 후 상차 시작), `departure`, `window`, `waitMinutes` 추가. 기존 `eta`는 `serviceStart`와 같은 값으로 유지.
+- 수동 배정: 넣으면 시간창을 어기게 되면 409 `TIME_WINDOW_VIOLATION`(메시지에 어느 정지점이 몇 분 늦는지). 수동 배정 cheapest insertion도 시간창을 지키는 위치만 고른다. 끼울 곳이 없으면 409 `TIME_WINDOW_VIOLATION`.
+- 시간 규칙: 도착 > close면 불가, 도착 < open이면 open까지 대기. 처리시설 도착이 차량 `shiftEnd`를 넘으면 불가. 이동 시간은 1차와 같은 근사(하버사인 × 1.3, 30km/h).
+
+**오류 추가:** 409 `TIME_WINDOW_VIOLATION`.
+
 ## 5. 위치 데이터
 
 - `company`에 이미 `lat`, `lng`가 있다. 수거 지점 = 배출 회사 위치, 하차 = 처리 회사 위치.
