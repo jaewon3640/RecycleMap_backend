@@ -53,7 +53,22 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform {
-		excludeTags 'benchmark'   // CVRPLIB 벤치마크는 ./gradlew benchmark 로만 (전체 테스트를 느리게 하지 않는다)
+		excludeTags 'benchmark', 'concurrency'   // 벤치마크 · 경합 실험은 ./gradlew benchmark · concurrency 로만 (전체 테스트를 느리게 하지 않는다)
+	}
+}
+
+// W4 경합 실험 (docs/w4-concurrency.md): 락 없음 · 비관적 락 · @Version 재시도 · 원자 UPDATE. 결과 표: build/concurrency/w4-concurrency-table.md
+tasks.register('concurrency', Test) {
+	description = '같은 차량 잔여 용량 동시 차감 (500kg, 100 스레드 × 10kg) 을 4가지 방법으로 돌려 정확성 · TPS · p95 를 비교한다.'
+	group = 'verification'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	useJUnitPlatform {
+		includeTags 'concurrency'
+	}
+	outputs.upToDateWhen { false }
+	testLogging {
+		showStandardStreams = true
 	}
 }
 
