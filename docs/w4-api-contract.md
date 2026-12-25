@@ -141,6 +141,17 @@
 
 **오류 추가:** 409 `TIME_WINDOW_VIOLATION`.
 
+## 4f. 시간창 세부 결정 (2026-12-26, 프론트 목 단계 보고에 대한 답)
+
+1. 시간창은 한쪽만 줘도 된다. 빈 쪽은 회사 기본값으로 채우고, 채운 결과가 `open ≥ close`이면 400 `INVALID_INPUT`.
+2. `serviceMinutes`는 1 이상 정수(0·음수·소수는 400). 지난 `pickupDate`는 막지 않는다.
+3. 차고 출발 시각 = 차량 `shiftStart`. (1차의 09:00 고정을 대체)
+4. `Dispatch`에 `processorArrival`(처리시설 도착 시각) 추가.
+5. `stats`에 `unassignedCount`, `unassignedCountWithoutTw` 추가. 거리 비교는 실은 건수가 같을 때만 공정하므로 화면은 건수가 다르면 안내한다.
+6. `timeWindows=false`로 짠 배차도 수동 배정 때는 시간창을 검사한다(늦는 정지점이 이미 있으면 409가 날 수 있음, 정상).
+7. 수동 배정 때 인계서 `pickupDate`가 있고 배차 `date`와 다르면 400 `INVALID_INPUT`.
+8. 배차 409 검사 순서: `ILLEGAL_TRANSITION` → `ALREADY_DISPATCHED` → `CAPACITY_EXCEEDED` → `TIME_WINDOW_VIOLATION` → `NOTHING_TO_DISPATCH` → `CONCURRENT_MODIFICATION`.
+
 ## 5. 위치 데이터
 
 - `company`에 이미 `lat`, `lng`가 있다. 수거 지점 = 배출 회사 위치, 하차 = 처리 회사 위치.
