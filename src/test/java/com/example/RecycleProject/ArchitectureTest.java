@@ -25,7 +25,7 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 모듈 경계 규칙. 모듈 = 루트 패키지 바로 아래의 패키지(auth, region, catalog, board, feedback, company, manifest, common).
+ * 모듈 경계 규칙. 모듈 = 루트 패키지 바로 아래의 패키지(auth, region, catalog, board, feedback, company, manifest, dispatch, common).
  * 모듈의 최상위 패키지에 있는 클래스만 공개이고, {@code <module>.internal} 은 그 모듈만 쓴다.
  */
 @AnalyzeClasses(packages = ArchitectureTest.ROOT, importOptions = ImportOption.DoNotIncludeTests.class)
@@ -47,6 +47,14 @@ class ArchitectureTest {
             classes().that().resideInAPackage(ROOT + ".common..")
                     .should().onlyDependOnClassesThat(DescribedPredicate.describe("are in common or outside the project",
                             c -> !c.getPackageName().startsWith(ROOT) || module(c).equals("common")));
+
+    /** 배차 알고리즘은 순수 Java 다: Spring · JPA · 프로젝트의 다른 패키지를 모른다 (implementation-plan §5-2). */
+    @ArchTest
+    static final ArchRule dispatchAlgorithmIsPureJava =
+            classes().that().resideInAPackage(ROOT + ".dispatch.internal.algorithm..")
+                    .should().onlyDependOnClassesThat(DescribedPredicate.describe("are in java.* or the algorithm package",
+                            c -> c.getPackageName().startsWith("java.") || c.isPrimitive()
+                                    || c.getPackageName().startsWith(ROOT + ".dispatch.internal.algorithm")));
 
     /**
      * 포트를 거치지 않고 모듈 경계를 넘는 JPA 연관관계 목록. 예외로 숨기지 않고 여기에 그대로 적는다.

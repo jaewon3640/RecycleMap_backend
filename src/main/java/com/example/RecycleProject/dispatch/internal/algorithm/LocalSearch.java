@@ -1,0 +1,133 @@
+package com.example.RecycleProject.dispatch.internal.algorithm;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * 지역 탐색: 2-opt(경로 안) + relocate(경로 사이). 거리가 줄어드는 이동만 받아들이므로 결과는 입력보다 길어지지 않는다.
+ * 출발지 · 끝 지점은 경로의 고정 양 끝이라 어떤 이동도 처리시설을 마지막에서 옮기지 못한다.
+ * 미배정 지점은 건드리지 않는다(용량 · 미배정 판단은 초기해가 한다).
+ */
+final class LocalSearch {
+
+    private LocalSearch() {
+    }
+
+    static VrpSolution improve(VrpProblem p, VrpSolution initial) {
+        int m = p.vehicleCount();
+        List<List<Integer>> routes = new ArrayList<>(m);
+        double[] loads = new double[m];
+        for (int v = 0; v < m; v++) {
+            routes.add(new ArrayList<>(initial.routes().get(v)));
+            for (int c : routes.get(v)) loads[v] += p.demand(c);
+        }
+
+        boolean improved = true;
+        while (improved) {
+            improved = false;
+            for (int v = 0; v < m; v++) improved |= twoOpt(p, v, routes.get(v));
+            improved |= relocate(p, routes, loads);
+        }
+        return VrpSolution.of(p, routes, initial.unassigned());
+    }
+
+    /**
+     * 경로 안 2-opt (first improvement, 더 나아지지 않을 때까지).
+     * seq = [출발, c1 … ck, 끝] 에서 수거 지점 구간 [i..j] 를 뒤집는다. 양 끝은 고정.
+     */
+    static boolean twoOpt(VrpProblem p, int vehicle, List<Integer> stops) {
+        int k = stops.size();
+        if (k < 2) return false;
+        int[] seq = new int[k + 2];
+        seq[0] = p.startNode(vehicle);
+        for (int x = 0; x < k; x++) seq[x + 1] = stops.get(x);
+        seq[k + 1] = p.endNode(vehicle);
+
+        boolean any = false;
+        boolean improved = true;
+        while (improved) {
+            improved = false;
+            for (int i = 1; i < k; i++) {
+                for (int j = i + 1; j <= k; j++) {
+                    double delta = p.d(seq[i - 1], seq[j]) + p.d(seq[i], seq[j + 1])
+                            - p.d(seq[i - 1], seq[i]) - p.d(seq[j], seq[j + 1]);
+                    if (delta < -VrpSolver.EPS) {
+                        reverse(seq, i, j);
+                        improved = true;
+                        any = true;
+                    }
+                }
+            }
+        }
+        if (any) {
+            for (int x = 0; x < k; x++) stops.set(x, seq[x + 1]);
+        }
+        return any;
+    }
+
+    /**
+     * 경로 사이 relocate: 수거 지점 하나를 다른 차량 경로의 가장 싼 자리로 옮긴다(용량이 남을 때만).
+     * 지점마다 가장 좋은 이동을 찾아 거리가 줄면 바로 적용한다.
+     * 비어 있는 차량은 출발지 · 용량이 같으면 하나만 본다(벤치마크처럼 같은 차량이 많을 때 계산량을 줄인다).
+     */
+    static boolean relocate(VrpProblem p, List<List<Integer>> routes, double[] loads) {
+        int m = routes.size();
+        boolean any = false;
+        List<Integer> order = new ArrayList<>();
+        for (List<Integer> r : routes) order.addAll(r);
+        Collections.sort(order);
+
+        for (int c : order) {
+            int from = -1, pos = -1;
+            for (int v = 0; v < m && from < 0; v++) {
+                int idx = routes.get(v).indexOf(c);
+                if (idx >= 0) {
+                    from = v;
+                    pos = idx;
+                }
+            }
+            double gain = Insertion.removalGain(p, from, routes.get(from), pos);
+            double demand = p.demand(c);
+
+            int bestTo = -1, bestIdx = -1;
+            double bestDelta = -VrpSolver.EPS;
+            Set<EmptyKey> seenEmpty = new HashSet<>();
+            for (int v = 0; v < m; v++) {
+                if (v == from || loads[v] + demand > p.capacity(v) + VrpSolver.EPS) continue;
+                List<Integer> target = routes.get(v);
+                if (target.isEmpty() && !seenEmpty.add(new EmptyKey(p.vehicle(v).start(), p.capacity(v)))) {
+                    continue;
+                }
+                Insertion.Position ins = Insertion.cheapest(p, v, target, c);
+                double delta = ins.delta() - gain;
+                if (delta < bestDelta) {
+                    bestDelta = delta;
+                    bestTo = v;
+                    bestIdx = ins.index();
+                }
+            }
+            if (bestTo >= 0) {
+                routes.get(from).remove(pos);
+                routes.get(bestTo).add(bestIdx, c);
+                loads[from] -= demand;
+                loads[bestTo] += demand;
+                any = true;
+            }
+        }
+        return any;
+    }
+
+    private record EmptyKey(Location start, double capacity) {
+    }
+
+    private static void reverse(int[] a, int i, int j) {
+        while (i < j) {
+            int t = a[i];
+            a[i++] = a[j];
+            a[j--] = t;
+        }
+    }
+}

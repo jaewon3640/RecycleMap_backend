@@ -52,5 +52,22 @@ dependencies {
 }
 
 tasks.named('test') {
-	useJUnitPlatform()
+	useJUnitPlatform {
+		excludeTags 'benchmark'   // CVRPLIB 벤치마크는 ./gradlew benchmark 로만 (전체 테스트를 느리게 하지 않는다)
+	}
+}
+
+// W4 배차 알고리즘 벤치마크 (docs/w4-benchmark.md). 결과 표: build/benchmark/w4-benchmark-table.md
+tasks.register('benchmark', Test) {
+	description = 'CVRPLIB X 세트로 Savings 단독 vs Savings + 지역 탐색 gap · 실행시간을 잰다.'
+	group = 'verification'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	useJUnitPlatform {
+		includeTags 'benchmark'
+	}
+	outputs.upToDateWhen { false }
+	testLogging {
+		showStandardStreams = true
+	}
 }
