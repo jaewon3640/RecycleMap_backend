@@ -1,0 +1,113 @@
+# W4 API 계약 — 배차 (차량 · 자동 배차 · 수동 배정)
+
+작성: [개발] PM, 2026-12-26. 근거: `implementation-plan.md` §5 (P2), §9 (배차 보드 행). W3 계약(`w3-api-contract.md`)의 오류 형식·검사 순서·페이징 규칙을 그대로 이어 쓴다.
+백엔드·프론트 봇은 이 문서를 같은 스펙으로 쓴다. 바꿔야 하면 코드보다 이 문서를 먼저 고치고 PM에게 알린다.
+
+## 0. W4 1차 범위
+
+| 포함 | 뒤로 미룸 (W4 2차 이후) |
+|---|---|
+| vehicle · dispatch · route_stop 테이블 (V3) | 시간창 VRPTW + Solomon 벤치마크 |
+| 자동 배차: Clarke-Wright Savings → 2-opt + relocate | 경합 실험 3안 비교 (JMeter) |
+| CVRPLIB X 세트 10개 gap·실행시간 표 | OSRM 거리 행렬(D2) 적재 |
+| 수동 배정, 배차 확정 → 인계서 ASSIGNED | MQTT 계근기 연동 (vehicle.plate가 생기면 바로 가능) |
+| 배차 보드 + 경로 지도 화면 | |
+
+거리: D2가 아직 없으므로 **하버사인 거리 × 도로계수 1.3**, 시간은 평균 30km/h로 근사한다. `DistanceProvider` 인터페이스 뒤에 두어 나중에 행렬로 바꾼다.
+
+## 1. enum
+
+| 이름 | 값 |
+|---|---|
+| `DispatchStatus` | `PLANNED`(자동·수동으로 짠 상태, 수정 가능), `CONFIRMED`(확정, 인계서 ASSIGNED 전이됨), `DONE`(모든 정지점 처리) |
+
+## 2. 규칙
+
+- 자동 배차 대상: 해당 날짜에 수거할 `REQUESTED` 인계서 중, 처리 회사가 같은 것끼리 한 번에 (단일 처리시설 가정). 요청에 `processorId`를 준다.
+- 차량은 운반 회사 소속. 한 차량은 하루에 dispatch 1개.
+- 경로: 차고(depot) → 수거 지점들 → 처리시설(마지막 고정). 차고로 돌아오는 거리는 총거리에 넣지 않는다.
+- 용량: 한 dispatch의 `assignedKg`(정지점 `declaredKg` 합) ≤ 차량 `capacityKg`. 넘으면 409 `CAPACITY_EXCEEDED`.
+- 이미 다른 dispatch에 들어간 인계서는 다시 넣을 수 없다 → 409 `ALREADY_DISPATCHED`.
+- `PLANNED`만 수정·재계획 가능. `CONFIRMED` 이후 수정 → 409 `ILLEGAL_TRANSITION`.
+- 확정(`PLANNED → CONFIRMED`) 시 각 인계서를 `manifestPort`로 `REQUESTED → ASSIGNED` 전이(`transporterId` = 차량의 운반 회사). 하나라도 실패하면 확정 전체를 되돌린다.
+- 권한: 자동 배차·확정은 `ADMIN`. 수동 배정은 `ADMIN` 또는 그 차량의 `TRANSPORTER_STAFF`. 조회는 `ADMIN`과 자기 회사 차량의 운반자.
+- 동시성: dispatch에 `@Version`. 버전 불일치 409 `CONCURRENT_MODIFICATION`. (경합 실험 3안 비교는 2차)
+
+## 3. 오류 (W3 형식 `{code, message}` 그대로, 추가분만)
+
+| HTTP | code | 언제 |
+|---|---|---|
+| 404 | `DISPATCH_NOT_FOUND` / `VEHICLE_NOT_FOUND` | 없는 배차·차량 |
+| 409 | `CAPACITY_EXCEEDED` | 용량 초과 |
+| 409 | `ALREADY_DISPATCHED` | 이미 배차된 인계서 |
+| 409 | `NOTHING_TO_DISPATCH` | 자동 배차할 REQUESTED 인계서가 없음 |
+
+
+차량 용량 합이 부족해 다 실을 수 없을 때는 오류가 아니다. 실을 수 있는 만큼 `PLANNED`로 만들고, 남은 인계서 id를 응답의 `unassigned`에 담아 200으로 준다.
+
+## 4. API
+
+### `GET /api/vehicles?transporterId=`
+```json
+[ { "id": 5, "transporter": { "id": 20, "name": "OO운수" }, "plate": "12가3456",
+    "capacityKg": 5000.0, "depot": { "lat": 37.51, "lng": 127.02 } } ]
+```
+
+### `POST /api/dispatches/plan` — 자동 배차 (ADMIN)
+요청
+```json
+{ "date": "2026-12-28", "processorId": 30, "vehicleIds": [5, 6] }
+```
+`vehicleIds` 생략 시 모든 차량. 같은 날짜·차량의 기존 `PLANNED` dispatch는 지우고 새로 짠다(`CONFIRMED`는 건드리지 않고 그 차량은 제외).
+응답 `200`
+```json
+{ "date": "2026-12-28", "dispatches": [ Dispatch ], "unassigned": [101, 102],
+  "stats": { "totalMeters": 48210, "vehicleCount": 2, "elapsedMs": 35,
+             "savingsOnlyMeters": 52100 } }
+```
+`savingsOnlyMeters`는 지역 탐색 전 거리(개선 효과를 화면에 보여 주기 위함).
+
+### `GET /api/dispatches?date=&vehicleId=`
+`[ Dispatch ]` (날짜 필수)
+
+`Dispatch`
+```json
+{ "id": 900, "date": "2026-12-28", "status": "PLANNED", "version": 0,
+  "vehicle": { "id": 5, "plate": "12가3456", "capacityKg": 5000.0,
+               "transporter": { "id": 20, "name": "OO운수" } },
+  "assignedKg": 4200.0, "totalMeters": 23100,
+  "stops": [ { "seq": 1, "manifestId": 100, "emitter": { "id": 10, "name": "OO제조" },
+               "lat": 37.50, "lng": 127.03, "declaredKg": 1200.0, "eta": "2026-12-28T09:20:00+09:00" } ],
+  "processor": { "id": 30, "name": "OO자원", "lat": 37.45, "lng": 127.10 } }
+```
+`stops`는 `seq` 순. 처리시설은 `processor`로 따로 준다(마지막 하차지).
+
+### `POST /api/dispatches/{id}/stops` — 수동 배정
+요청
+```json
+{ "manifestId": 103, "seq": null, "version": 0 }
+```
+`seq`가 `null`이면 거리 증가가 가장 적은 위치에 끼워 넣는다(cheapest insertion). 응답 `200` — 바뀐 `Dispatch`.
+
+### `DELETE /api/dispatches/{id}/stops/{manifestId}?version=` — 정지점 빼기
+응답 `200` — 바뀐 `Dispatch`.
+
+### `POST /api/dispatches/{id}/confirm` — 확정 (ADMIN)
+요청 `{ "version": 2 }` → 응답 `200` — `Dispatch` (`CONFIRMED`). 포함된 인계서는 모두 `ASSIGNED`.
+
+## 4b. 추가 결정 (2026-12-26, 프론트 질문에 대한 답)
+
+1. **미배정 인계서 목록 API 추가:** `GET /api/dispatches/unassigned?processorId=` → `[ ManifestSummary ]` (W3 형식). `REQUESTED`이면서 어느 dispatch에도 들어가지 않은 인계서. 볼 수 있는 사람: `ADMIN`, `TRANSPORTER_STAFF`(운반자가 수동 배정할 수 있게. 이 목록에서는 W3의 당사자 제한을 적용하지 않음). 날짜 인자는 받지 않는다(2번).
+2. **수거 날짜:** 인계서에는 수거 날짜가 없다. 자동 배차·미배정 목록은 날짜와 상관없이 `REQUESTED` 전체를 대상으로 한다. `date`는 배차(dispatch)의 운행 날짜일 뿐이다. 수거 희망일은 W4 2차(시간창)에서 다룬다.
+3. **빈 배차 만들기 API 추가:** `POST /api/dispatches` 요청 `{ "date": "2026-12-28", "vehicleId": 5, "processorId": 30 }` → 응답 `201` `Dispatch` (`PLANNED`, `stops` 비어 있음). 권한은 수동 배정과 같다(`ADMIN` 또는 그 차량의 운반자). 같은 날짜·차량에 이미 dispatch가 있으면 409 `ALREADY_DISPATCHED`.
+4. **지도:** 프론트는 기존 RegionMap과 같은 OpenLayers + OSM으로 경로 지도를 만든다(카카오 아님). 백엔드 영향 없음.
+
+## 5. 위치 데이터
+
+- `company`에 이미 `lat`, `lng`가 있다. 수거 지점 = 배출 회사 위치, 하차 = 처리 회사 위치.
+- 시드: 운반 회사마다 차량 2~3대(용량 3,000~8,000kg, 번호판 가짜 값), 서울 안 배출 회사 15곳 이상과 REQUESTED 인계서 20건 이상(local·test만). W3 시드와 같은 `db/demo` 규칙.
+
+## 6. 벤치마크 (백엔드만, 화면 영향 없음)
+
+- CVRPLIB X 세트 10개 인스턴스와 최적해를 `data-pipeline/benchmarks/cvrplib/`에 둔다.
+- 측정: Savings 단독 vs Savings + 2-opt + relocate의 `gap = (내 해 − 최적해) / 최적해`와 실행시간. 결과 표를 `docs/w4-benchmark.md`에. 목표치 없이 측정값 그대로.
