@@ -4,6 +4,8 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import com.example.RecycleProject.auth.AuthenticatedActor;
+import com.example.RecycleProject.auth.Role;
 import lombok.RequiredArgsConstructor;
 import com.example.RecycleProject.auth.internal.token.TokenStore;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -44,6 +46,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             // 이 값이 컨트롤러의 @AuthenticationPrincipal Long userId로 들어갑니다.
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(userId, null, authorities);
+            // 4. 역할 · 소속 사업장 (인계서 당사자 검사용). principal 은 그대로 userId
+            authentication.setDetails(new AuthenticatedActor(userId, Role.valueOf(role), jwtTokenProvider.getCompanyId(token)));
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
         }

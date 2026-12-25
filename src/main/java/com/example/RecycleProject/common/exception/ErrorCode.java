@@ -36,6 +36,7 @@ public enum ErrorCode {
     TRASH_DETAIL_NOT_FOUND(HttpStatus.NOT_FOUND, "배출 정보를 찾을 수 없습니다."),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."),
     SCHEDULE_NOT_FOUND(HttpStatus.NOT_FOUND, "배출 일정을 찾을 수 없습니다."),
+    MANIFEST_NOT_FOUND(HttpStatus.NOT_FOUND, "인계서를 찾을 수 없습니다."),
 
     // 405
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 HTTP 메서드입니다."),
@@ -44,6 +45,9 @@ public enum ErrorCode {
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 존재하는 이메일입니다."),
     DUPLICATE_SCHEDULE(HttpStatus.CONFLICT, "이미 등록된 일정입니다."),
     REFRESH_IN_PROGRESS(HttpStatus.CONFLICT, "토큰 재발급이 이미 진행 중입니다. 잠시 후 다시 시도해주세요."),
+    ILLEGAL_TRANSITION(HttpStatus.CONFLICT, "허용되지 않는 상태 전이입니다."),
+    CONCURRENT_MODIFICATION(HttpStatus.CONFLICT, "다른 사용자가 먼저 변경했습니다. 새로고침 후 다시 시도해주세요."),
+    ALREADY_WEIGHED(HttpStatus.CONFLICT, "이미 계근된 인계서입니다."),
 
     // 500
     SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다.");

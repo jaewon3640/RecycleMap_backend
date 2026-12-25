@@ -12,12 +12,17 @@ import com.example.RecycleProject.auth.internal.exception.DuplicateEmailExceptio
 import com.example.RecycleProject.auth.internal.exception.InvalidCredentialsException;
 import com.example.RecycleProject.auth.UserNotFoundException;
 import com.example.RecycleProject.auth.UserQueryPort;
+import com.example.RecycleProject.company.CompanyQueryPort;
+import com.example.RecycleProject.company.CompanyView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -29,6 +34,7 @@ public class UserService implements UserQueryPort {
     private final PasswordEncoder passwordEncoder;
 
     private final RegionLinkPort regionLinkPort;
+    private final CompanyQueryPort companyQueryPort;
 
     // 회원가입 (쓰기 트랜잭션)
     /*
@@ -87,6 +93,19 @@ public class UserService implements UserQueryPort {
     @Override
     public Optional<User> findUser(Long userId) {
         return userRepository.findById(userId);
+    }
+
+    @Override
+    public Map<Long, String> findNames(Collection<Long> userIds) {
+        Map<Long, String> names = new HashMap<>();
+        if (userIds.isEmpty()) return names;
+        userRepository.findAllById(userIds).forEach(u -> names.put(u.getId(), u.getName()));
+        return names;
+    }
+
+    /** 소속 사업장 (로그인 응답용). 없으면 empty. */
+    public Optional<CompanyView> findCompany(User user) {
+        return companyQueryPort.findCompany(user.getCompanyId());
     }
 
     @Transactional

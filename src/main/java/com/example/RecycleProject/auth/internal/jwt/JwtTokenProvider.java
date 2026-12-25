@@ -38,11 +38,20 @@ public class JwtTokenProvider {
      */
 
     public String createAccessToken(Long userId, Role role) {
-        return createToken(userId, role, accessExpSeconds);
+        return createToken(userId, role, null, accessExpSeconds);
     }
 
     public String createRefreshToken(Long userId, Role role) {
-        return createToken(userId, role, refreshExpSeconds);
+        return createToken(userId, role, null, refreshExpSeconds);
+    }
+
+    /** 소속 사업장이 있으면 companyId 클레임을 함께 넣는다 (계약 §4: role, companyId). */
+    public String createAccessToken(Long userId, Role role, Long companyId) {
+        return createToken(userId, role, companyId, accessExpSeconds);
+    }
+
+    public String createRefreshToken(Long userId, Role role, Long companyId) {
+        return createToken(userId, role, companyId, refreshExpSeconds);
     }
 
     /*
@@ -55,10 +64,11 @@ public class JwtTokenProvider {
      */
 
     // createToken 메서드에 Role 파라미터 추가 커스텀 클레임을 통해 Payload부분에 Role을 추가
-    private String createToken(Long userId, Role role, long expSeconds) {
+    private String createToken(Long userId, Role role, Long companyId, long expSeconds) {
         return Jwts.builder()
                 .subject(String.valueOf(userId))
                 .claim("role", role.name()) // "role": "USER" 형태로 저장
+                .claim("companyId", companyId) // 소속 사업장 id. null 이면 클레임을 넣지 않는다
                 .issuedAt(Date.from(Instant.now()))
                 .expiration(Date.from(Instant.now().plusSeconds(expSeconds)))
                 .signWith(key)
@@ -98,6 +108,13 @@ public class JwtTokenProvider {
     public String getRole(String token) {
         return Jwts.parser().verifyWith(key).build()
                 .parseSignedClaims(token).getPayload().get("role", String.class);
+    }
+
+    /** companyId 클레임. 없으면(시민·관리자, 예전 토큰) null. */
+    public Long getCompanyId(String token) {
+        Number companyId = Jwts.parser().verifyWith(key).build()
+                .parseSignedClaims(token).getPayload().get("companyId", Number.class);
+        return companyId == null ? null : companyId.longValue();
     }
 
     // 토큰의 남은 만료시간(초) 반환 - 블랙리스트 TTL 설정에 사용

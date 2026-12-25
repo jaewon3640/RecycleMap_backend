@@ -42,6 +42,22 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .body(ErrorResponse.of(errorCode, e.getMessage()));
     }
 
+    // @PreAuthorize 거부(역할 불일치) → 403 ACCESS_DENIED. URL 규칙 거부는 SecurityConfig 의 accessDeniedHandler 가 같은 바디로 응답한다.
+    @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
+    public ResponseEntity<ErrorResponse> handleSecurityAccessDenied(org.springframework.security.access.AccessDeniedException e) {
+        log.warn("[Access Denied] : {}", e.getMessage());
+        return ResponseEntity.status(ErrorCode.ACCESS_DENIED.getStatus())
+                .body(ErrorResponse.of(ErrorCode.ACCESS_DENIED));
+    }
+
+    // @Version 충돌이 커밋 시점에 드러난 경우(서비스에서 못 잡은 경우의 안전망) → 409 CONCURRENT_MODIFICATION
+    @ExceptionHandler(org.springframework.dao.OptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleOptimisticLock(org.springframework.dao.OptimisticLockingFailureException e) {
+        log.warn("[Optimistic Lock] : {}", e.getMessage());
+        return ResponseEntity.status(ErrorCode.CONCURRENT_MODIFICATION.getStatus())
+                .body(ErrorResponse.of(ErrorCode.CONCURRENT_MODIFICATION));
+    }
+
     // 그 외 예상치 못한 모든 에러(500)
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleAllException(Exception e) {
