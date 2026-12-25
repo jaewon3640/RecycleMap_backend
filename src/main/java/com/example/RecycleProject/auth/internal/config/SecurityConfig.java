@@ -1,11 +1,16 @@
 package com.example.RecycleProject.auth.internal.config;
 
+import com.example.RecycleProject.auth.Role;
+import com.example.RecycleProject.common.dto.ErrorResponse;
+import com.example.RecycleProject.common.exception.ErrorCode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.example.RecycleProject.auth.internal.jwt.JwtAuthenticationFilter;
 import com.example.RecycleProject.auth.internal.jwt.JwtTokenProvider;
 import com.example.RecycleProject.auth.internal.token.TokenStore;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -19,6 +24,7 @@ import java.util.List;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity // @PreAuthorize (인계서 API 의 역할 검사)
 @RequiredArgsConstructor
 
 //@EnableWebSecurity Spring Security 기능을 켜는 어노테이션
@@ -26,6 +32,7 @@ public class SecurityConfig {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final TokenStore tokenStore;
+    private final ObjectMapper objectMapper;
 
     /*
         SecurityFilterChain 객체를 Spring 컨테이너에 등록한다.
@@ -63,6 +70,8 @@ public class SecurityConfig {
                         .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/trash-detail/**").permitAll()
+                        // 배출 일정 등록은 공식 데이터 관리라 관리자만. 조회는 그대로 공개
+                        .requestMatchers(org.springframework.http.HttpMethod.POST, "/api/schedules/save").hasRole(Role.ADMIN.name())
                         .requestMatchers("/api/schedules/**").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/regions").permitAll()
 
@@ -78,6 +87,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/user/region").authenticated()
                         .requestMatchers("/api/feedbacks/save").authenticated()
+                        // 전체 문의 목록은 관리자 화면 전용
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/feedbacks/admin").hasRole(Role.ADMIN.name())
 
                         .anyRequest().authenticated()
                 )
@@ -87,6 +98,12 @@ public class SecurityConfig {
                     response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED);
                     response.setContentType("application/json;charset=UTF-8");
                     response.getWriter().write("{\"error\":\"UNAUTHORIZED\",\"message\":\"인증이 필요하거나 토큰이 만료되었습니다.\"}");
+                })
+                // 로그인은 했지만 권한(관리자 등)이 모자라면 403 ACCESS_DENIED {code, message}
+                .accessDeniedHandler((request, response, accessDeniedException) -> {
+                    response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_FORBIDDEN);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write(objectMapper.writeValueAsString(ErrorResponse.of(ErrorCode.ACCESS_DENIED)));
                 }))
                 .addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider, tokenStore),
                         UsernamePasswordAuthenticationFilter.class)

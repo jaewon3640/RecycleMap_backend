@@ -1,5 +1,7 @@
 package com.example.RecycleProject.auth;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -10,4 +12,7 @@ import java.util.Optional;
 public interface UserQueryPort {
 
     Optional<User> findUser(Long userId);
+
+    /** id → 이름 (인계서 이력의 actor 표시용). 없는 id 는 결과에 없다. */
+    Map<Long, String> findNames(Collection<Long> userIds);
 }

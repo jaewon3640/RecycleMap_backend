@@ -25,7 +25,7 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 모듈 경계 규칙. 모듈 = 루트 패키지 바로 아래의 패키지(auth, region, catalog, board, feedback, common).
+ * 모듈 경계 규칙. 모듈 = 루트 패키지 바로 아래의 패키지(auth, region, catalog, board, feedback, company, manifest, common).
  * 모듈의 최상위 패키지에 있는 클래스만 공개이고, {@code <module>.internal} 은 그 모듈만 쓴다.
  */
 @AnalyzeClasses(packages = ArchitectureTest.ROOT, importOptions = ImportOption.DoNotIncludeTests.class)

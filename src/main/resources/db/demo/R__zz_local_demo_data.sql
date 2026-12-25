@@ -86,52 +86,52 @@ INSERT INTO demo_region (city, district, dong) VALUES
 -- ============================================================
 INSERT INTO demo_user (email, password_hash, name, role, created_at, updated_at, region_id) VALUES
     ('admin@recycle.com',
-     '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa',
+     '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe',
      '관리자', 'ADMIN', NOW(), NOW(), 1),
 
     ('user1@test.com',
-     '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa',
+     '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe',
      '김환경', 'USER', NOW(), NOW(), 1),   -- 장안구
 
     ('user2@test.com',
-     '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa',
+     '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe',
      '이재활', 'USER', NOW(), NOW(), 2),   -- 권선구
 
     ('user3@test.com',
-     '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa',
+     '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe',
      '박초록', 'USER', NOW(), NOW(), 3),   -- 팔달구
 
     ('user4@test.com',
-     '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa',
+     '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe',
      '최분리', 'USER', NOW(), NOW(), 4);   -- 영통구
 
 -- [N+1 시연용] 추가 사용자 25명 (seed 6 ~ 30), region 1~4 순환
 INSERT INTO demo_user (email, password_hash, name, role, created_at, updated_at, region_id) VALUES
-    ('t06@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민06', 'USER', NOW(), NOW(), 1),
-    ('t07@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민07', 'USER', NOW(), NOW(), 2),
-    ('t08@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민08', 'USER', NOW(), NOW(), 3),
-    ('t09@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민09', 'USER', NOW(), NOW(), 4),
-    ('t10@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민10', 'USER', NOW(), NOW(), 1),
-    ('t11@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민11', 'USER', NOW(), NOW(), 2),
-    ('t12@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민12', 'USER', NOW(), NOW(), 3),
-    ('t13@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민13', 'USER', NOW(), NOW(), 4),
-    ('t14@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민14', 'USER', NOW(), NOW(), 1),
-    ('t15@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민15', 'USER', NOW(), NOW(), 2),
-    ('t16@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민16', 'USER', NOW(), NOW(), 3),
-    ('t17@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민17', 'USER', NOW(), NOW(), 4),
-    ('t18@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민18', 'USER', NOW(), NOW(), 1),
-    ('t19@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민19', 'USER', NOW(), NOW(), 2),
-    ('t20@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민20', 'USER', NOW(), NOW(), 3),
-    ('t21@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민21', 'USER', NOW(), NOW(), 4),
-    ('t22@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민22', 'USER', NOW(), NOW(), 1),
-    ('t23@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민23', 'USER', NOW(), NOW(), 2),
-    ('t24@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민24', 'USER', NOW(), NOW(), 3),
-    ('t25@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민25', 'USER', NOW(), NOW(), 4),
-    ('t26@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민26', 'USER', NOW(), NOW(), 1),
-    ('t27@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민27', 'USER', NOW(), NOW(), 2),
-    ('t28@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민28', 'USER', NOW(), NOW(), 3),
-    ('t29@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민29', 'USER', NOW(), NOW(), 4),
-    ('t30@test.com', '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', '시민30', 'USER', NOW(), NOW(), 1);
+    ('t06@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민06', 'USER', NOW(), NOW(), 1),
+    ('t07@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민07', 'USER', NOW(), NOW(), 2),
+    ('t08@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민08', 'USER', NOW(), NOW(), 3),
+    ('t09@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민09', 'USER', NOW(), NOW(), 4),
+    ('t10@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민10', 'USER', NOW(), NOW(), 1),
+    ('t11@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민11', 'USER', NOW(), NOW(), 2),
+    ('t12@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민12', 'USER', NOW(), NOW(), 3),
+    ('t13@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민13', 'USER', NOW(), NOW(), 4),
+    ('t14@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민14', 'USER', NOW(), NOW(), 1),
+    ('t15@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민15', 'USER', NOW(), NOW(), 2),
+    ('t16@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민16', 'USER', NOW(), NOW(), 3),
+    ('t17@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민17', 'USER', NOW(), NOW(), 4),
+    ('t18@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민18', 'USER', NOW(), NOW(), 1),
+    ('t19@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민19', 'USER', NOW(), NOW(), 2),
+    ('t20@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민20', 'USER', NOW(), NOW(), 3),
+    ('t21@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민21', 'USER', NOW(), NOW(), 4),
+    ('t22@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민22', 'USER', NOW(), NOW(), 1),
+    ('t23@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민23', 'USER', NOW(), NOW(), 2),
+    ('t24@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민24', 'USER', NOW(), NOW(), 3),
+    ('t25@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민25', 'USER', NOW(), NOW(), 4),
+    ('t26@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민26', 'USER', NOW(), NOW(), 1),
+    ('t27@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민27', 'USER', NOW(), NOW(), 2),
+    ('t28@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민28', 'USER', NOW(), NOW(), 3),
+    ('t29@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민29', 'USER', NOW(), NOW(), 4),
+    ('t30@test.com', '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', '시민30', 'USER', NOW(), NOW(), 1);
 
 -- ============================================================
 -- 2. 게시판 글 (board)
@@ -268,6 +268,12 @@ LEFT JOIN demo_region m ON m.seed_no = d.region_id
 LEFT JOIN region r ON r.city = m.city AND r.district <=> m.district AND r.dong <=> m.dong
 ORDER BY d.seed_no
 ON DUPLICATE KEY UPDATE email = `user`.email;
+
+-- 예전 데모 해시는 "1234" 와 맞지 않아 데모 계정이 로그인되지 않았다(2026-12-25 확인).
+-- 이미 그 해시로 들어간 로컬·테스트 DB 의 계정만 "1234" 해시로 고친다. 다른 비밀번호로 바꾼 계정은 건드리지 않는다.
+UPDATE `user`
+SET password_hash = '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe'
+WHERE password_hash = '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa';
 
 -- board: 같은 작성자의 같은 제목 글이 없을 때만
 INSERT INTO board (title, content, status, user_id, created_at, update_at)

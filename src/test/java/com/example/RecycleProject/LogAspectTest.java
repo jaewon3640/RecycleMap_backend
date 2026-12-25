@@ -60,12 +60,13 @@ class LogAspectTest extends BaseTest {
     @ParameterizedTest(name = "{0}")
     @DisplayName("인증이 필요한 auth · feedback 모듈도 로그에 남는다")
     @CsvSource({
-            "/api/auth/me,         LoginController.me,                     UserService.findOne,             Repository.findById",
-            "/api/feedbacks/admin, FeedbackController.findAdminFeedback,   FeedbackService.findAllFeedback, FeedbackRepository.findAllByOrderByCreatedAtDesc",
+            "/api/auth/me,         user1@test.com,    LoginController.me,                     UserService.findOne,             Repository.findById",
+            "/api/feedbacks/admin, admin@recycle.com, FeedbackController.findAdminFeedback,   FeedbackService.findAllFeedback, FeedbackRepository.findAllByOrderByCreatedAtDesc",
     })
-    void logsEveryLayerAuthenticated(String url, String controller, String service, String repository) throws Exception {
+    void logsEveryLayerAuthenticated(String url, String email, String controller, String service, String repository) throws Exception {
         // 로그인 API 대신 토큰을 직접 만든다 (로컬 Redis 의 refresh:{userId} 를 건드리지 않기 위해)
-        User user = userRepository.findByEmail("user1@test.com").orElseThrow(); // db/demo 사용자
+        // /api/feedbacks/admin 은 관리자 전용이라 db/demo 관리자로 부른다
+        User user = userRepository.findByEmail(email).orElseThrow(); // db/demo 사용자
         String token = jwtTokenProvider.createAccessToken(user.getId(), user.getRole());
         appender.list.clear();
 

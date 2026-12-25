@@ -39,8 +39,8 @@ public class AuthService {
     public TokenResponse login(LoginRequest request) {
         User user = userService.login(request);
 
-        String accessToken = jwtTokenProvider.createAccessToken(user.getId(), user.getRole());
-        String refreshToken = jwtTokenProvider.createRefreshToken(user.getId(), user.getRole());
+        String accessToken = jwtTokenProvider.createAccessToken(user.getId(), user.getRole(), user.getCompanyId());
+        String refreshToken = jwtTokenProvider.createRefreshToken(user.getId(), user.getRole(), user.getCompanyId());
         tokenStore.saveRefresh(user.getId(), refreshToken);
 
         return tokenResponse(user, accessToken, refreshToken);
@@ -51,6 +51,12 @@ public class AuthService {
      * @param accessToken Authorization 헤더의 Bearer 토큰. 없으면 null
      */
     public void logout(Long userId, String accessToken) {
+        // 0. 이미 로그아웃(블랙리스트)한 토큰이면 그 세션은 이미 끝났다. 아무것도 하지 않는다.
+        //    여기서 refresh 를 지우면 그 사이 새로 로그인한 세션의 refresh 까지 지워 버린다.
+        if (accessToken != null && tokenStore.isBlacklisted(accessToken)) {
+            return;
+        }
+
         // 1. Access Token 남은 만료시간만큼 블랙리스트 등록
         //    만료된 토큰이면 ExpiredJwtException이 발생할 수 있으므로 try-catch 처리
         if (accessToken != null) {
@@ -108,7 +114,7 @@ public class AuthService {
 
             // 4. 새 Access Token 발급 (refresh 는 그대로 유지)
             User user = userService.findOne(userId);
-            String newAccessToken = jwtTokenProvider.createAccessToken(user.getId(), user.getRole());
+            String newAccessToken = jwtTokenProvider.createAccessToken(user.getId(), user.getRole(), user.getCompanyId());
             return tokenResponse(user, newAccessToken, refreshToken);
         } finally {
             // 5. 락 해제 — 내 UUID 일 때만 지운다. TTL 이 지나 다른 요청이 잡은 락은 건드리지 않는다.
@@ -116,12 +122,16 @@ public class AuthService {
         }
     }
 
-    private static TokenResponse tokenResponse(User user, String accessToken, String refreshToken) {
+    private TokenResponse tokenResponse(User user, String accessToken, String refreshToken) {
+        TokenResponse.LoginCompany company = userService.findCompany(user)
+                .map(c -> new TokenResponse.LoginCompany(c.id(), c.name(), c.role().name()))
+                .orElse(null);
         return TokenResponse.builder()
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
                 .nickname(user.getName())
                 .role(user.getRole().name())
+                .user(new TokenResponse.LoginUser(user.getId(), user.getName(), user.getRole().name(), company))
                 .build();
     }
 }
