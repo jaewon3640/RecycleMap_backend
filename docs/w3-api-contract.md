@@ -36,6 +36,7 @@ JSON에서는 enum을 위 문자열 그대로 쓴다. 날짜·시각은 ISO-8601
 | HTTP | code | 언제 |
 |---|---|---|
 | 400 | `INVALID_INPUT` | 필수값 누락, 음수 무게, tare > gross |
+| 400 | `MALFORMED_REQUEST` | JSON 형식 오류, 없는 enum 값(`to: "FOO"`). 본문을 읽는 단계라 404·403보다 먼저 나온다 (2026-12-25 백엔드 구현에 맞춤) |
 | 401 | (Security entryPoint 기존 형식) | 로그인 안 함·토큰 만료 |
 | 403 | `ACCESS_DENIED` | 역할 불일치, 당사자가 아닌 인계서 |
 | 404 | `MANIFEST_NOT_FOUND` | 없는 인계서 |
@@ -112,7 +113,7 @@ JSON에서는 enum을 위 문자열 그대로 쓴다. 날짜·시각은 ISO-8601
 2. **전이 요청 검사 순서:** 401 → 404 `MANIFEST_NOT_FOUND` → 403 `ACCESS_DENIED`(당사자·역할) → 400 `INVALID_INPUT`(필수값, `REJECTED`의 `memo`, `ASSIGNED`의 `transporterId`) → 409 `ILLEGAL_TRANSITION` → 409 `CONCURRENT_MODIFICATION`(`version` 불일치). 계근도 같은 순서이고, 이미 계근됐으면 `ILLEGAL_TRANSITION` 대신 409 `ALREADY_WEIGHED`.
 3. **`CANCELLED`의 `memo`:** 선택. 필수는 `REJECTED`만.
 4. **계근 `weighedAt`:** 선택. 없으면 서버 현재 시각을 쓴다. 미래 시각이면 400.
-5. **목록 페이징:** `{items, nextCursor}` 형식으로 새로 만든다. 마지막 페이지는 `nextCursor: null`.
+5. **목록 페이징:** `{items, nextCursor}` 형식으로 새로 만든다. 마지막 페이지는 `nextCursor: null`. `size`가 1~100 밖이면 400 `INVALID_INPUT` (잘라 쓰지 않음). 잘못된 `status` 값도 400 `INVALID_INPUT`.
 
 ## 5. MQTT 계근 (백엔드 2차, 프론트 영향 없음)
 topic `scale/{processorId}/{scaleId}/reading`, payload `{messageId, scaleId, plate, grossKg, tareKg, measuredAt}`, QoS 1.
