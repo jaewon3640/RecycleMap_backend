@@ -1,0 +1,29 @@
+package com.example.RecycleProject.manifest.internal.repository;
+
+import com.example.RecycleProject.manifest.ManifestStatus;
+import com.example.RecycleProject.manifest.internal.domain.Manifest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.List;
+
+public interface ManifestRepository extends JpaRepository<Manifest, Long> {
+
+    /** 관리자: 전체. id 내림차순 커서 (id < cursor). */
+    @Query("""
+            select m from Manifest m
+            where (:status is null or m.status = :status) and m.id < :cursor
+            order by m.id desc""")
+    List<Manifest> findPage(@Param("status") ManifestStatus status, @Param("cursor") long cursor, Pageable pageable);
+
+    /** 당사자: 내 회사가 배출 · 운반 · 처리 중 하나인 인계서만. */
+    @Query("""
+            select m from Manifest m
+            where (m.emitterId = :companyId or m.transporterId = :companyId or m.processorId = :companyId)
+              and (:status is null or m.status = :status) and m.id < :cursor
+            order by m.id desc""")
+    List<Manifest> findPageForCompany(@Param("companyId") Long companyId, @Param("status") ManifestStatus status,
+                                      @Param("cursor") long cursor, Pageable pageable);
+}
