@@ -1,5 +1,6 @@
 package com.example.RecycleProject.dispatch.internal.algorithm;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** 경로에 수거 지점 하나를 끼워 넣거나 뺄 때의 거리 변화 (출발지 · 끝 지점은 고정). */
@@ -24,6 +25,28 @@ public final class Insertion {
             }
         }
         return new Position(best, bestDelta);
+    }
+
+    /**
+     * 시간창을 지키는 자리 중 거리 증가가 가장 적은 곳. 없으면 null. 시간창이 없는 문제면 {@link #cheapest} 와 같다.
+     * 거리로 더 나은 자리일 때만 시간 검사(O(경로 길이))를 한다.
+     */
+    public static Position cheapestFeasible(VrpProblem p, int vehicle, List<Integer> stops, int customer) {
+        if (!p.timeConstrained()) return cheapest(p, vehicle, stops, customer);
+        int best = -1;
+        double bestDelta = Double.POSITIVE_INFINITY;
+        List<Integer> trial = new ArrayList<>(stops.size() + 1);
+        for (int k = 0; k <= stops.size(); k++) {
+            double delta = delta(p, vehicle, stops, customer, k);
+            if (delta >= bestDelta - VrpSolver.EPS) continue;
+            trial.clear();
+            trial.addAll(stops);
+            trial.add(k, customer);
+            if (!p.feasible(vehicle, trial)) continue;
+            bestDelta = delta;
+            best = k;
+        }
+        return (best < 0) ? null : new Position(best, bestDelta);
     }
 
     /** stops 의 k 자리에 customer 를 넣을 때의 거리 증가. 빈 경로는 0 에서 출발 → customer → 끝 거리가 된다. */

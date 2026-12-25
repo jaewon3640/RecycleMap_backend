@@ -10,6 +10,7 @@ import java.util.Set;
  * 지역 탐색: 2-opt(경로 안) + relocate(경로 사이). 거리가 줄어드는 이동만 받아들이므로 결과는 입력보다 길어지지 않는다.
  * 출발지 · 끝 지점은 경로의 고정 양 끝이라 어떤 이동도 처리시설을 마지막에서 옮기지 못한다.
  * 미배정 지점은 건드리지 않는다(용량 · 미배정 판단은 초기해가 한다).
+ * 시간창(VRPTW)이 있으면 거리가 줄어도 시간창 · 근무 시간을 어기는 이동은 버린다(입력이 지키면 결과도 지킨다).
  */
 final class LocalSearch {
 
@@ -56,6 +57,10 @@ final class LocalSearch {
                             - p.d(seq[i - 1], seq[i]) - p.d(seq[j], seq[j + 1]);
                     if (delta < -VrpSolver.EPS) {
                         reverse(seq, i, j);
+                        if (p.timeConstrained() && !p.feasible(vehicle, inner(seq))) {
+                            reverse(seq, i, j); // 시간창을 어기면 되돌린다
+                            continue;
+                        }
                         improved = true;
                         any = true;
                     }
@@ -89,6 +94,11 @@ final class LocalSearch {
                     pos = idx;
                 }
             }
+            if (p.timeConstrained()) { // 빼고 남은 경로도 시간창을 지켜야 한다 (삼각 부등식이면 늘 지키지만 확인한다)
+                List<Integer> rest = new ArrayList<>(routes.get(from));
+                rest.remove(pos);
+                if (!p.feasible(from, rest)) continue;
+            }
             double gain = Insertion.removalGain(p, from, routes.get(from), pos);
             double demand = p.demand(c);
 
@@ -101,7 +111,8 @@ final class LocalSearch {
                 if (target.isEmpty() && !seenEmpty.add(new EmptyKey(p.vehicle(v).start(), p.capacity(v)))) {
                     continue;
                 }
-                Insertion.Position ins = Insertion.cheapest(p, v, target, c);
+                Insertion.Position ins = Insertion.cheapestFeasible(p, v, target, c);
+                if (ins == null) continue; // 시간창을 지키며 넣을 자리가 없다
                 double delta = ins.delta() - gain;
                 if (delta < bestDelta) {
                     bestDelta = delta;
@@ -121,6 +132,13 @@ final class LocalSearch {
     }
 
     private record EmptyKey(Location start, double capacity) {
+    }
+
+    /** seq = [출발, c1 … ck, 끝] 의 수거 지점만 */
+    private static List<Integer> inner(int[] seq) {
+        List<Integer> stops = new ArrayList<>(seq.length - 2);
+        for (int x = 1; x < seq.length - 1; x++) stops.add(seq[x]);
+        return stops;
     }
 
     private static void reverse(int[] a, int i, int j) {

@@ -17,6 +17,9 @@ import java.util.List;
  *       가장 짧은 차량 · 방향으로. 맞는 차량이 없으면 용량에 맞을 때까지 빼기 이득이 큰 지점부터 덜어 낸다.</li>
  *   <li>덜어 낸 지점은 수요가 큰 것부터 용량이 남는 차량의 가장 싼 위치에 끼워 넣고, 그래도 안 되면 미배정.</li>
  * </ol>
+ * 시간창(VRPTW)이 있으면 모든 단계에 시간 검사가 붙는다: 잇기는 시간창을 지키는 방향만(기준 출발지 · 가장 넓은 근무 시간으로 검사),
+ * 차량 배정은 그 차량의 실제 출발지 · 근무 시간으로 지키는 방향만, 못 지키면 지점을 덜어 내고, 덜어 낸 지점은 지키는 자리에만 넣는다.
+ * 시간창이 없으면 검사가 늘 통과라 1차(CVRP)와 결과가 같다.
  */
 final class SavingsConstruction {
 
@@ -96,17 +99,15 @@ final class SavingsConstruction {
             double link = p.d(i, j);
             double aThenB = p.d(s, oa) + a.inner + link + b.inner + p.d(ob, e); // S → oa … i → j … ob → E
             double bThenA = p.d(s, ob) + b.inner + link + a.inner + p.d(oa, e); // S → ob … j → i … oa → E
+            if (p.timeConstrained()) { // 시간창을 어기는 방향은 버린다
+                if (aThenB < before - VrpSolver.EPS && !p.referenceFeasible(joined(a, i, b, j))) aThenB = Double.POSITIVE_INFINITY;
+                if (bThenA < before - VrpSolver.EPS && !p.referenceFeasible(joined(b, j, a, i))) bThenA = Double.POSITIVE_INFINITY;
+            }
             double after = Math.min(aThenB, bThenA);
             if (after >= before - VrpSolver.EPS) continue;
 
             Chain merged = new Chain();
-            if (aThenB <= bThenA) {
-                merged.stops.addAll(oriented(a, i, false));
-                merged.stops.addAll(oriented(b, j, true));
-            } else {
-                merged.stops.addAll(oriented(b, j, false));
-                merged.stops.addAll(oriented(a, i, true));
-            }
+            merged.stops.addAll(aThenB <= bThenA ? joined(a, i, b, j) : joined(b, j, a, i));
             merged.load = a.load + b.load;
             merged.inner = a.inner + b.inner + link;
             for (int c : merged.stops) chainOf[c] = merged;
@@ -118,6 +119,14 @@ final class SavingsConstruction {
             if (c != null && c.first() == i) chains.add(c); // 경로마다 한 번만
         }
         return assignToVehicles(p, chains, unassigned);
+    }
+
+    /** first 경로를 endFirst 로 끝나게, second 경로를 startSecond 로 시작하게 놓고 잇는다. */
+    private static List<Integer> joined(Chain first, int endFirst, Chain second, int startSecond) {
+        List<Integer> list = new ArrayList<>(first.stops.size() + second.stops.size());
+        list.addAll(oriented(first, endFirst, false));
+        list.addAll(oriented(second, startSecond, true));
+        return list;
     }
 
     /** endpoint 가 맨 앞(startsWith)이나 맨 뒤에 오도록 뒤집은 복사본. */
@@ -149,42 +158,18 @@ final class SavingsConstruction {
                 pool.addAll(stops);
                 continue;
             }
-            while (load > maxFree + VrpSolver.EPS) { // 남은 차량에 안 맞으면 빼기 이득이 큰 지점부터 덜어 낸다
-                int worst = 0;
-                double worstGain = Double.NEGATIVE_INFINITY;
-                for (int k = 0; k < stops.size(); k++) {
-                    double gain = gainInPath(p, p.referenceStartNode(), p.referenceEndNode(), stops, k);
-                    if (gain > worstGain) {
-                        worstGain = gain;
-                        worst = k;
-                    }
+            while (true) {
+                while (load > maxFree + VrpSolver.EPS) load -= p.demand(removeWorst(p, stops, pool)); // 남은 차량에 안 맞으면 덜어 낸다
+                if (stops.isEmpty()) break;
+                Pick pick = bestVehicle(p, used, stops, load);
+                if (pick == null) { // 용량은 되지만 어느 남은 차량으로도 시간창을 못 지킨다 → 하나 덜어 내고 다시
+                    load -= p.demand(removeWorst(p, stops, pool));
+                    continue;
                 }
-                int removed = stops.remove(worst);
-                load -= p.demand(removed);
-                pool.add(removed);
+                used[pick.vehicle()] = true;
+                routes.get(pick.vehicle()).addAll(pick.stops());
+                break;
             }
-            if (stops.isEmpty()) continue;
-
-            int bestV = -1;
-            boolean bestReversed = false;
-            double bestCost = Double.POSITIVE_INFINITY;
-            List<Integer> reversed = new ArrayList<>(stops);
-            Collections.reverse(reversed);
-            for (int v = 0; v < m; v++) {
-                if (used[v] || p.capacity(v) + VrpSolver.EPS < load) continue;
-                double forward = p.routeDistance(v, stops);
-                double backward = p.routeDistance(v, reversed);
-                double c = Math.min(forward, backward);
-                // 같은 거리면 용량이 작은 차량 (큰 차량은 뒤에 올 경로를 위해 남긴다)
-                if (c < bestCost - VrpSolver.EPS
-                        || (bestV >= 0 && Math.abs(c - bestCost) <= VrpSolver.EPS && p.capacity(v) < p.capacity(bestV))) {
-                    bestCost = c;
-                    bestV = v;
-                    bestReversed = backward < forward - VrpSolver.EPS;
-                }
-            }
-            used[bestV] = true;
-            routes.get(bestV).addAll(bestReversed ? reversed : stops);
         }
 
         // 덜어 낸 지점: 수요가 큰 것부터 가장 싼 자리에
@@ -196,7 +181,8 @@ final class SavingsConstruction {
             Insertion.Position bestPos = null;
             for (int v = 0; v < m; v++) {
                 if (loads[v] + p.demand(c) > p.capacity(v) + VrpSolver.EPS) continue;
-                Insertion.Position pos = Insertion.cheapest(p, v, routes.get(v), c);
+                Insertion.Position pos = Insertion.cheapestFeasible(p, v, routes.get(v), c);
+                if (pos == null) continue; // 이 차량에는 시간창을 지키며 넣을 자리가 없다
                 if (bestPos == null || pos.delta() < bestPos.delta() - VrpSolver.EPS) {
                     bestPos = pos;
                     bestV = v;
@@ -211,6 +197,51 @@ final class SavingsConstruction {
         }
         Collections.sort(unassigned);
         return VrpSolution.of(p, routes, unassigned);
+    }
+
+    private record Pick(int vehicle, List<Integer> stops) {
+    }
+
+    /**
+     * 용량이 되고 시간창을 지키는 남은 차량 · 방향 중 실제 거리가 가장 짧은 것. 없으면 null.
+     * 같은 거리면 용량이 작은 차량 (큰 차량은 뒤에 올 경로를 위해 남긴다).
+     */
+    private static Pick bestVehicle(VrpProblem p, boolean[] used, List<Integer> stops, double load) {
+        List<Integer> reversed = new ArrayList<>(stops);
+        Collections.reverse(reversed);
+        int bestV = -1;
+        List<Integer> bestOrder = null;
+        double bestCost = Double.POSITIVE_INFINITY;
+        for (int v = 0; v < p.vehicleCount(); v++) {
+            if (used[v] || p.capacity(v) + VrpSolver.EPS < load) continue;
+            double forward = p.feasible(v, stops) ? p.routeDistance(v, stops) : Double.POSITIVE_INFINITY;
+            double backward = p.feasible(v, reversed) ? p.routeDistance(v, reversed) : Double.POSITIVE_INFINITY;
+            double c = Math.min(forward, backward);
+            if (c == Double.POSITIVE_INFINITY) continue;
+            if (c < bestCost - VrpSolver.EPS
+                    || (bestV >= 0 && Math.abs(c - bestCost) <= VrpSolver.EPS && p.capacity(v) < p.capacity(bestV))) {
+                bestCost = c;
+                bestV = v;
+                bestOrder = (backward < forward - VrpSolver.EPS) ? reversed : stops;
+            }
+        }
+        return (bestV < 0) ? null : new Pick(bestV, new ArrayList<>(bestOrder));
+    }
+
+    /** 빼기 이득(기준 출발지 · 끝 기준)이 가장 큰 지점을 덜어 pool 로 보낸다. 덜어 낸 지점을 돌려준다. */
+    private static int removeWorst(VrpProblem p, List<Integer> stops, List<Integer> pool) {
+        int worst = 0;
+        double worstGain = Double.NEGATIVE_INFINITY;
+        for (int k = 0; k < stops.size(); k++) {
+            double gain = gainInPath(p, p.referenceStartNode(), p.referenceEndNode(), stops, k);
+            if (gain > worstGain) {
+                worstGain = gain;
+                worst = k;
+            }
+        }
+        int removed = stops.remove(worst);
+        pool.add(removed);
+        return removed;
     }
 
     private static double gainInPath(VrpProblem p, int start, int end, List<Integer> stops, int k) {
