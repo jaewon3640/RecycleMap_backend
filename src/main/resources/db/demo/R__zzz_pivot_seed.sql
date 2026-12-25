@@ -37,7 +37,7 @@ ON DUPLICATE KEY UPDATE name = VALUES(name), role = VALUES(role), address = VALU
 
 -- 3. 계정: 역할별 1개 (각 역할의 1번 회사 소속) + 관리자 1개(데모 관리자와 같은 계정, 회사 없음)
 INSERT INTO `user` (email, password_hash, name, role, company_id, created_at, updated_at)
-SELECT s.email, '$2a$10$Nk/a2Kfms5XKibDFuqQi3.EkxDhILTibfRH2dqbDa5SY/EpNz2SKa', s.name, s.role, c.company_id, NOW(), NOW()
+SELECT s.email, '$2a$10$SVbSvxMVmbSaQAidivaa6.hIeS7WzVewaHi1CpcSBkNz6Ie17viJe', s.name, s.role, c.company_id, NOW(), NOW()
 FROM (
     SELECT 'emitter@recycle.com'     AS email, '배출담당' AS name, 'EMITTER_STAFF'     AS role, 'SYNTH-E-0001' AS biz_no, 1 AS seq
     UNION ALL SELECT 'transporter@recycle.com', '운반담당', 'TRANSPORTER_STAFF', 'SYNTH-T-0001', 2
