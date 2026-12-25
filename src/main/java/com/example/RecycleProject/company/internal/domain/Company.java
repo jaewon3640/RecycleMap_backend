@@ -1,5 +1,6 @@
 package com.example.RecycleProject.company.internal.domain;
 
+import com.example.RecycleProject.company.CompanyLocation;
 import com.example.RecycleProject.company.CompanyRole;
 import com.example.RecycleProject.company.CompanySource;
 import com.example.RecycleProject.company.CompanyView;
@@ -45,5 +46,9 @@ public class Company {
 
     public CompanyView toView() {
         return new CompanyView(id, name, role, district);
+    }
+
+    public CompanyLocation toLocation() {
+        return new CompanyLocation(id, name, role, lat, lng);
     }
 }

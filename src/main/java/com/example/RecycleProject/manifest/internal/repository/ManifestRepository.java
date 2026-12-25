@@ -26,4 +26,11 @@ public interface ManifestRepository extends JpaRepository<Manifest, Long> {
             order by m.id desc""")
     List<Manifest> findPageForCompany(@Param("companyId") Long companyId, @Param("status") ManifestStatus status,
                                       @Param("cursor") long cursor, Pageable pageable);
+
+    /** 배차 대상: 상태(REQUESTED) · 처리 회사(null 이면 전체), id 오름차순. */
+    @Query("""
+            select m from Manifest m
+            where m.status = :status and (:processorId is null or m.processorId = :processorId)
+            order by m.id asc""")
+    List<Manifest> findByStatusForProcessor(@Param("status") ManifestStatus status, @Param("processorId") Long processorId);
 }

@@ -2,6 +2,8 @@ package com.example.RecycleProject.manifest.internal.dto;
 
 import com.example.RecycleProject.catalog.WasteTypeView;
 import com.example.RecycleProject.manifest.ManifestStatus;
+import com.example.RecycleProject.manifest.ManifestSummary;
+import com.example.RecycleProject.manifest.ManifestSummary.CompanyRef;
 import com.example.RecycleProject.manifest.internal.domain.WeighingSource;
 
 import java.math.BigDecimal;
@@ -25,17 +27,8 @@ public final class ManifestDTO {
     public record WeighingRequest(BigDecimal grossKg, BigDecimal tareKg, OffsetDateTime weighedAt, Long version) {
     }
 
-    // ── 응답 ──
-    public record CompanyRef(Long id, String name) {
-    }
-
+    // ── 응답 ──  (Summary · CompanyRef 는 배차 모듈도 쓰므로 공개 패키지의 ManifestSummary 에 있다)
     public record ActorRef(Long id, String name) {
-    }
-
-    public record Summary(Long id, ManifestStatus status, WasteTypeView wasteType,
-                          CompanyRef emitter, CompanyRef transporter, CompanyRef processor,
-                          BigDecimal declaredKg, BigDecimal netKg,
-                          OffsetDateTime createdAt, OffsetDateTime updatedAt) {
     }
 
     public record WeighingView(BigDecimal grossKg, BigDecimal tareKg, BigDecimal netKg,
@@ -55,6 +48,6 @@ public final class ManifestDTO {
     }
 
     /** 목록: 마지막 페이지면 nextCursor = null (계약 §4b-5) */
-    public record Page(List<Summary> items, String nextCursor) {
+    public record Page(List<ManifestSummary> items, String nextCursor) {
     }
 }

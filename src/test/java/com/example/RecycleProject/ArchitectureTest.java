@@ -57,6 +57,22 @@ class ArchitectureTest {
                                     || c.getPackageName().startsWith(ROOT + ".dispatch.internal.algorithm")));
 
     /**
+     * 배차 모듈은 인계서를 manifestPort(ManifestDispatchPort)와 그 값 타입으로만 다룬다 (w4 계약 §2, implementation-plan §5 DoD).
+     * internal 접근 금지 규칙보다 좁다: manifest 의 다른 공개 클래스가 생겨도 배차는 쓰지 못한다.
+     */
+    @ArchTest
+    static final ArchRule dispatchUsesManifestOnlyThroughPort =
+            classes().that().resideInAPackage(ROOT + ".dispatch..")
+                    .should().onlyDependOnClassesThat(DescribedPredicate.describe(
+                            "are outside manifest, or are ManifestDispatchPort and its value types",
+                            c -> !module(c).equals("manifest") || Set.of(
+                                    ROOT + ".manifest.ManifestDispatchPort",
+                                    ROOT + ".manifest.DispatchableManifest",
+                                    ROOT + ".manifest.ManifestSummary",
+                                    ROOT + ".manifest.ManifestSummary$CompanyRef",
+                                    ROOT + ".manifest.ManifestStatus").contains(c.getName())));
+
+    /**
      * 포트를 거치지 않고 모듈 경계를 넘는 JPA 연관관계 목록. 예외로 숨기지 않고 여기에 그대로 적는다.
      * 새로 생기면 실패하고, 없앴다면 이 목록에서도 지운다.
      */

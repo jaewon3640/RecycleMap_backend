@@ -1,5 +1,6 @@
 package com.example.RecycleProject.company.internal.service;
 
+import com.example.RecycleProject.company.CompanyLocation;
 import com.example.RecycleProject.company.CompanyQueryPort;
 import com.example.RecycleProject.company.CompanyRole;
 import com.example.RecycleProject.company.CompanyView;
@@ -43,5 +44,13 @@ public class CompanyService implements CompanyQueryPort {
         return companyRepository.findAllById(companyIds).stream()
                 .map(Company::toView)
                 .collect(Collectors.toMap(CompanyView::id, Function.identity()));
+    }
+
+    @Override
+    public Map<Long, CompanyLocation> findLocations(Collection<Long> companyIds) {
+        if (companyIds.isEmpty()) return Map.of();
+        return companyRepository.findAllById(companyIds).stream()
+                .map(Company::toLocation)
+                .collect(Collectors.toMap(CompanyLocation::id, Function.identity()));
     }
 }
