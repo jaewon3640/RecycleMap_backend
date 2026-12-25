@@ -53,6 +53,10 @@ public class User {
     @JoinColumn(name = "region_id", nullable = true)
     private Region region;
 
+    // 소속 사업장 (company 모듈). 모듈 경계를 넘는 JPA 연관관계 대신 id 만 둔다. 시민·관리자는 null
+    @Column(name = "company_id")
+    private Long companyId;
+
 
     @PrePersist
     public void prePersist() {
