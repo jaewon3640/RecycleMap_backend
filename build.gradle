@@ -72,9 +72,9 @@ tasks.register('concurrency', Test) {
 	}
 }
 
-// W4 배차 알고리즘 벤치마크 (docs/w4-benchmark.md). 결과 표: build/benchmark/w4-benchmark-table.md
+// W4 배차 알고리즘 벤치마크 (docs/w4-benchmark.md). 결과 표: build/benchmark/w4-benchmark-table.md · w4-solomon-table.md · w4-seed-tw-table.md
 tasks.register('benchmark', Test) {
-	description = 'CVRPLIB X 세트로 Savings 단독 vs Savings + 지역 탐색 gap · 실행시간을 잰다.'
+	description = 'CVRPLIB X 세트 (Savings 단독 vs + 지역 탐색), Solomon VRPTW 6개 (BKS 대비 차량 · 거리), 시드 데이터 시간창 없음 vs 있음을 잰다.'
 	group = 'verification'
 	testClassesDirs = sourceSets.test.output.classesDirs
 	classpath = sourceSets.test.runtimeClasspath
