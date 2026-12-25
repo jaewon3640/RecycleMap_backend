@@ -5,6 +5,7 @@ import com.example.RecycleProject.auth.User;
 import com.example.RecycleProject.auth.internal.jwt.JwtTokenProvider;
 import com.example.RecycleProject.auth.internal.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -41,6 +42,7 @@ class DispatchApiTest extends BaseTest {
     @Autowired private JwtTokenProvider jwt;
     @Autowired private UserRepository userRepository;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private EntityManager em;
 
     private long transporterCo, otherTransporterCo, processorCo, otherProcessorCo, wasteTypeId;
     private long e1, e2, e3, e4;     // 배출 회사 (동쪽으로 갈수록 처리시설에 가깝다)
@@ -461,19 +463,96 @@ class DispatchApiTest extends BaseTest {
         }
 
         @Test
-        @DisplayName("확정 전에 인계서 하나가 취소됐으면 409 ILLEGAL_TRANSITION, 배차는 PLANNED · 다른 인계서는 REQUESTED 그대로")
-        void confirmWithCancelledManifest() throws Exception {
+        @DisplayName("안전망: 정지점 인계서가 API 밖에서 REQUESTED 가 아니게 됐으면 확정은 409 ILLEGAL_TRANSITION, 아무것도 바뀌지 않는다")
+        void confirmPreCheck() throws Exception {
             long d = createDispatch(transporter, v1, processorCo);
             long ok = manifest(e1, processorCo, 100.0);
             long gone = manifest(e2, processorCo, 100.0);
             addStop(transporter, d, ok, null, 0).andExpect(status().isOk());
             addStop(transporter, d, gone, null, 1).andExpect(status().isOk());
-            cancel(gone); // 관리자 취소 (W3 전이 API)
+            // API 로 취소하면 §4d 로 정지점이 빠지므로, DB 를 직접 바꿔 "어긋난 상태"를 만든다
+            jdbc.update("UPDATE manifest SET status = 'CANCELLED' WHERE manifest_id = ?", gone);
+            em.clear(); // 테스트 트랜잭션의 영속성 컨텍스트에 남은 옛 엔티티를 버린다
 
             expectCode(perform(post("/api/dispatches/" + d + "/confirm"), admin, "{\"version\":2}"), 409, "ILLEGAL_TRANSITION");
             assertThat(jdbc.queryForObject("SELECT status FROM dispatch WHERE dispatch_id = ?", String.class, d)).isEqualTo("PLANNED");
             assertThat(jdbc.queryForObject("SELECT status FROM manifest WHERE manifest_id = ?", String.class, ok)).isEqualTo("REQUESTED");
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM manifest_history WHERE manifest_id = ?", Integer.class, ok)).isZero();
+        }
+    }
+
+    // ───────────────────────── 인계서 쪽 전이와 배차 (§4d) ─────────────────────────
+
+    @Nested
+    class ManifestSide {
+
+        @Test
+        @DisplayName("PLANNED 배차에 든 인계서를 W3 /transitions 로 ASSIGNED → 409 ALREADY_DISPATCHED (403 뒤, version 검사 앞), 빼면 다시 가능")
+        void directAssignBlocked() throws Exception {
+            long d = createDispatch(transporter, v1, processorCo);
+            long m = manifest(e1, processorCo, 100.0);
+            addStop(transporter, d, m, null, 0).andExpect(status().isOk());
+
+            expectCode(transit(m, admin, "ASSIGNED", transporterCo, 0), 409, "ALREADY_DISPATCHED");
+            expectCode(transit(m, admin, "ASSIGNED", transporterCo, 7), 409, "ALREADY_DISPATCHED"); // CONCURRENT_MODIFICATION 보다 먼저
+            expectCode(transit(m, transporter, "ASSIGNED", transporterCo, 0), 403, "ACCESS_DENIED");  // 403 이 먼저
+            assertThat(jdbc.queryForObject("SELECT status FROM manifest WHERE manifest_id = ?", String.class, m)).isEqualTo("REQUESTED");
+
+            perform(delete("/api/dispatches/" + d + "/stops/" + m + "?version=1"), transporter, null).andExpect(status().isOk());
+            transit(m, admin, "ASSIGNED", transporterCo, 0).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("ASSIGNED"));
+        }
+
+        @Test
+        @DisplayName("PLANNED 배차에 든 인계서 취소: 200, 같은 트랜잭션에서 정지점이 빠지고 seq · assignedKg · totalMeters · version 갱신")
+        void cancelRemovesStop() throws Exception {
+            long d = createDispatch(transporter, v1, processorCo);
+            long a = manifest(e1, processorCo, 500.0);
+            long c = manifest(e3, processorCo, 400.0);
+            long b = manifest(e2, processorCo, 300.0);
+            addStop(transporter, d, a, null, 0).andExpect(status().isOk());
+            String twoStops = addStop(transporter, d, c, null, 1).andExpect(status().isOk())
+                    .andReturn().getResponse().getContentAsString();
+            long twoStopMeters = ((Number) JsonPath.read(twoStops, "$.totalMeters")).longValue();
+            addStop(transporter, d, b, null, 2).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.stops[*].manifestId", contains((int) a, (int) b, (int) c)));
+
+            cancel(b);
+
+            perform(get("/api/dispatches?date=" + DATE + "&vehicleId=" + v1), transporter, null)
+                    .andExpect(jsonPath("$[0].stops[*].manifestId", contains((int) a, (int) c)))
+                    .andExpect(jsonPath("$[0].stops[*].seq", contains(1, 2)))
+                    .andExpect(jsonPath("$[0].assignedKg").value(900.0))
+                    .andExpect(jsonPath("$[0].totalMeters").value((int) twoStopMeters))
+                    .andExpect(jsonPath("$[0].version").value(4));
+            assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM route_stop WHERE manifest_id = ?", Integer.class, b)).isZero();
+            assertThat(jdbc.queryForObject("SELECT status FROM manifest WHERE manifest_id = ?", String.class, b)).isEqualTo("CANCELLED");
+
+            // 옛 version 으로 확정하면 409, 새 version 이면 남은 인계서만 ASSIGNED
+            expectCode(perform(post("/api/dispatches/" + d + "/confirm"), admin, "{\"version\":3}"), 409, "CONCURRENT_MODIFICATION");
+            perform(post("/api/dispatches/" + d + "/confirm"), admin, "{\"version\":4}").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.stops", hasSize(2)));
+            assertThat(jdbc.queryForList("SELECT status FROM manifest WHERE manifest_id IN (?, ?)", String.class, a, c))
+                    .containsOnly("ASSIGNED");
+        }
+
+        @Test
+        @DisplayName("배차에 없는 인계서 취소 · CONFIRMED 배차의 인계서 취소: 배차는 바뀌지 않는다 (확정 뒤에는 수정 불가)")
+        void cancelOutsidePlanned() throws Exception {
+            long free = manifest(e4, processorCo, 100.0);
+            cancel(free);
+
+            long d = createDispatch(transporter, v1, processorCo);
+            long a = manifest(e1, processorCo, 100.0);
+            long b = manifest(e2, processorCo, 100.0);
+            addStop(transporter, d, a, null, 0).andExpect(status().isOk());
+            addStop(transporter, d, b, null, 1).andExpect(status().isOk());
+            perform(post("/api/dispatches/" + d + "/confirm"), admin, "{\"version\":2}").andExpect(status().isOk());
+
+            transit(b, admin, "CANCELLED", null, 1).andExpect(status().isOk()); // ASSIGNED → CANCELLED (W3 규칙)
+            perform(get("/api/dispatches?date=" + DATE + "&vehicleId=" + v1), admin, null)
+                    .andExpect(jsonPath("$[0].status").value("CONFIRMED"))
+                    .andExpect(jsonPath("$[0].version").value(3))
+                    .andExpect(jsonPath("$[0].stops[*].manifestId", contains((int) a, (int) b)));
         }
     }
 
@@ -507,8 +586,12 @@ class DispatchApiTest extends BaseTest {
 
     /** W3 전이 API 로 취소 (JDBC 로 바꾸면 테스트 트랜잭션의 영속성 컨텍스트에 남은 엔티티와 어긋난다). */
     private void cancel(long manifestId) throws Exception {
-        perform(post("/api/manifests/" + manifestId + "/transitions"), admin,
-                "{\"to\":\"CANCELLED\",\"memo\":null,\"transporterId\":null,\"version\":0}").andExpect(status().isOk());
+        transit(manifestId, admin, "CANCELLED", null, 0).andExpect(status().isOk());
+    }
+
+    private ResultActions transit(long manifestId, String token, String to, Long transporterId, long version) throws Exception {
+        return perform(post("/api/manifests/" + manifestId + "/transitions"), token,
+                "{\"to\":\"" + to + "\",\"memo\":null,\"transporterId\":" + transporterId + ",\"version\":" + version + "}");
     }
 
     private long manifest(long emitterId, long processorId, double kg) {

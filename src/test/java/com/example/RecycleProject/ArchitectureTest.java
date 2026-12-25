@@ -67,6 +67,8 @@ class ArchitectureTest {
                             "are outside manifest, or are ManifestDispatchPort and its value types",
                             c -> !module(c).equals("manifest") || Set.of(
                                     ROOT + ".manifest.ManifestDispatchPort",
+                                    ROOT + ".manifest.DispatchMembershipPort",   // manifest 가 묻고 dispatch 가 구현 (§4d)
+                                    ROOT + ".manifest.ManifestCancelled",        // 취소 이벤트 → 정지점 빼기 (§4d)
                                     ROOT + ".manifest.DispatchableManifest",
                                     ROOT + ".manifest.ManifestSummary",
                                     ROOT + ".manifest.ManifestSummary$CompanyRef",

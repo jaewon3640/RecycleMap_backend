@@ -234,13 +234,34 @@ public class DispatchService {
         dispatch.checkEditable();                                             // 409
         checkVersion(dispatch, version);
 
+        detach(dispatch, manifestId);
+        flush();
+        return assembler.view(dispatch);
+    }
+
+    /**
+     * 인계서 취소(W3 /transitions → CANCELLED)의 뒤처리 (계약 §4d). {@link ManifestCancelledListener} 가 같은 트랜잭션에서 부른다.
+     * PLANNED 배차에 들어 있으면 정지점을 빼고 seq · assignedKg · totalMeters · eta 를 다시 계산한다(version 이 오른다).
+     * CONFIRMED · DONE 배차는 수정할 수 없으므로 그대로 둔다. 배차 version 충돌이면 409 → 취소까지 함께 롤백.
+     */
+    @Transactional
+    public void onManifestCancelled(Long manifestId) {
+        routeStopRepository.findByManifestId(manifestId)
+                .map(stop -> stop.getDispatch())
+                .filter(d -> d.getStatus().isEditable())
+                .ifPresent(d -> {
+                    detach(d, manifestId);
+                    flush();
+                });
+    }
+
+    /** 정지점 하나를 빼고 남은 순서 그대로 다시 잰다. */
+    private void detach(Dispatch dispatch, Long manifestId) {
         List<Long> order = new ArrayList<>(dispatch.manifestIds());
         order.remove(manifestId);
         Map<Long, DispatchableManifest> manifests = manifestPort.findManifests(order);
         Map<Long, CompanyLocation> places = locations(manifests.values(), dispatch.getProcessorId());
         reroute(dispatch, order, manifests, places, location(places.get(dispatch.getProcessorId())));
-        flush();
-        return assembler.view(dispatch);
     }
 
     // ───────────────────────── 확정 ─────────────────────────
