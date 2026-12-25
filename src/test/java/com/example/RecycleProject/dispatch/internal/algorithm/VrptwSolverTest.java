@@ -74,6 +74,31 @@ class VrptwSolverTest {
     }
 
     @Test
+    @DisplayName("지역 탐색 뒤 미배정 다시 끼우기: 용량 · 시간창을 지키는 자리가 있으면 넣고, 없으면 미배정으로 남긴다")
+    void reinsertUnassigned() {
+        // 차량 0 에 c0 이 이미 있고 c1 은 넣을 수 있다 (용량 2). c2 는 마감 5 라 어느 자리도 못 지킨다 (차고에서 거리 50)
+        VrpProblem p = open(List.of(at(20, 0, 0, INF, 0), at(40, 0, 0, INF, 0), at(50, 0, 0, 5, 0)),
+                List.of(new VrpProblem.Vehicle(DEPOT, 2, 0, INF)));
+        List<List<Integer>> routes = new ArrayList<>(List.of(new ArrayList<>(List.of(0))));
+        double[] loads = {1};
+        List<Integer> unassigned = new ArrayList<>(List.of(1, 2));
+
+        assertThat(LocalSearch.reinsert(p, routes, loads, unassigned)).isTrue();
+        assertThat(routes.get(0)).containsExactly(0, 1);
+        assertThat(unassigned).containsExactly(2);
+        assertThat(loads[0]).isEqualTo(2);
+        assertThat(p.feasible(0, routes.get(0))).isTrue();
+        // 더 넣을 게 없으면 false (지역 탐색을 다시 돌지 않는다)
+        assertThat(LocalSearch.reinsert(p, routes, loads, unassigned)).isFalse();
+
+        // improve 는 초기해의 미배정 중 들어갈 수 있는 것을 넣어 돌려준다
+        VrpSolution initial = VrpSolution.of(p, List.of(List.of(0)), List.of(1, 2));
+        VrpSolution improved = LocalSearch.improve(p, initial);
+        assertThat(improved.unassigned()).containsExactly(2);
+        assertThat(improved.routes().get(0)).containsExactlyInAnyOrder(0, 1);
+    }
+
+    @Test
     @DisplayName("2-opt: 거리는 줄지만 시간창을 어기는 뒤집기는 버린다")
     void twoOptRejectsViolation() {
         // [c0(60,0), c1(30,0)] → 뒤집으면 160 → 100 으로 짧아지지만, c1 상차 10 때문에 c0 도착 70 > 마감 65

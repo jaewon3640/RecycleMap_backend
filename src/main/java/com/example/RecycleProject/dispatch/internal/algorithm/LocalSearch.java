@@ -9,7 +9,8 @@ import java.util.Set;
 /**
  * 지역 탐색: 2-opt(경로 안) + relocate(경로 사이). 거리가 줄어드는 이동만 받아들이므로 결과는 입력보다 길어지지 않는다.
  * 출발지 · 끝 지점은 경로의 고정 양 끝이라 어떤 이동도 처리시설을 마지막에서 옮기지 못한다.
- * 미배정 지점은 건드리지 않는다(용량 · 미배정 판단은 초기해가 한다).
+ * 지역 탐색이 끝나면 미배정 지점을 다시 끼워 본다(이동으로 시간 · 용량 여유가 생겼을 수 있다). 하나라도 들어가면 지역 탐색을 한 번 더 돈다.
+ * 끼우면 거리는 늘지만 실은 건수가 먼저다(미배정이 줄 때만 거리가 늘 수 있다).
  * 시간창(VRPTW)이 있으면 거리가 줄어도 시간창 · 근무 시간을 어기는 이동은 버린다(입력이 지키면 결과도 지킨다).
  */
 final class LocalSearch {
@@ -26,13 +27,42 @@ final class LocalSearch {
             for (int c : routes.get(v)) loads[v] += p.demand(c);
         }
 
-        boolean improved = true;
-        while (improved) {
-            improved = false;
-            for (int v = 0; v < m; v++) improved |= twoOpt(p, v, routes.get(v));
-            improved |= relocate(p, routes, loads);
+        List<Integer> unassigned = new ArrayList<>(initial.unassigned());
+        do {
+            boolean improved = true;
+            while (improved) {
+                improved = false;
+                for (int v = 0; v < m; v++) improved |= twoOpt(p, v, routes.get(v));
+                improved |= relocate(p, routes, loads);
+            }
+        } while (reinsert(p, routes, loads, unassigned));
+        return VrpSolution.of(p, routes, unassigned);
+    }
+
+    /** 미배정 지점을 수요가 큰 것부터 용량 · 시간창을 지키는 가장 싼 자리에 넣는다. 하나라도 넣었으면 true. */
+    static boolean reinsert(VrpProblem p, List<List<Integer>> routes, double[] loads, List<Integer> unassigned) {
+        if (unassigned.isEmpty()) return false;
+        List<Integer> order = new ArrayList<>(unassigned);
+        order.sort((a, b) -> (p.demand(a) != p.demand(b)) ? Double.compare(p.demand(b), p.demand(a)) : Integer.compare(a, b));
+        boolean any = false;
+        for (int c : order) {
+            int bestV = -1;
+            Insertion.Position bestPos = null;
+            for (int v = 0; v < p.vehicleCount(); v++) {
+                if (loads[v] + p.demand(c) > p.capacity(v) + VrpSolver.EPS) continue;
+                Insertion.Position pos = Insertion.cheapestFeasible(p, v, routes.get(v), c);
+                if (pos != null && (bestPos == null || pos.delta() < bestPos.delta() - VrpSolver.EPS)) {
+                    bestPos = pos;
+                    bestV = v;
+                }
+            }
+            if (bestV < 0) continue;
+            routes.get(bestV).add(bestPos.index(), c);
+            loads[bestV] += p.demand(c);
+            unassigned.remove(Integer.valueOf(c));
+            any = true;
         }
-        return VrpSolution.of(p, routes, initial.unassigned());
+        return any;
     }
 
     /**
