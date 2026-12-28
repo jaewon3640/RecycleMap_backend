@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 public interface UnitPriceRepository extends JpaRepository<UnitPrice, Long> {
@@ -21,4 +22,7 @@ public interface UnitPriceRepository extends JpaRepository<UnitPrice, Long> {
     boolean existsByWasteTypeIdAndPartyRoleAndValidFrom(Long wasteTypeId, CompanyRole partyRole, LocalDate validFrom);
 
     List<UnitPrice> findByValidFromLessThanEqual(LocalDate date);
+
+    /** 최신 적용일 먼저. */
+    List<UnitPrice> findByPartyRoleAndWasteTypeIdInOrderByValidFromDesc(CompanyRole partyRole, Collection<Long> wasteTypeIds);
 }

@@ -18,7 +18,9 @@ public class SettlementFixture {
     private final String tag = UUID.randomUUID().toString().substring(0, 8);
     private final List<Long> companies = new ArrayList<>();
     private final List<String> periods = new ArrayList<>();
+    private final List<Long> users = new ArrayList<>();
     public final long wasteTypeId;
+    private Long runId;
 
     public SettlementFixture(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
@@ -43,16 +45,30 @@ public class SettlementFixture {
                 wasteTypeId, role, pricePerTon, validFrom);
     }
 
+    /** 소속 직원 계정 (로그인하지 않고 토큰만 만든다). */
+    public long staff(String role, long companyId) {
+        jdbc.update("INSERT INTO `user` (email, password_hash, name, role, company_id, created_at, updated_at) VALUES (?, '!', '직원', ?, ?, NOW(), NOW())",
+                "staff-" + tag + "-" + users.size() + "@test.com", role, companyId);
+        long id = lastId("`user`", "user_id");
+        users.add(id);
+        return id;
+    }
+
     /** PROCESSED 인계서 + 계근 + PROCESSED 이력(at). */
     public long processed(long emitter, long transporter, long processor, double netKg, LocalDateTime at) {
+        return weighed(emitter, transporter, processor, netKg, netKg, at, "PROCESSED");
+    }
+
+    /** 신고량과 계근 무게가 다른 인계서. PROCESSED 면 이력도 넣는다. */
+    public long weighed(long emitter, long transporter, long processor, double declaredKg, double netKg, LocalDateTime at, String status) {
         jdbc.update("""
                 INSERT INTO manifest (emitter_id, transporter_id, processor_id, waste_type_id, declared_kg, status, version, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, 'PROCESSED', 4, ?, ?)""", emitter, transporter, processor, wasteTypeId, netKg, at, at);
+                VALUES (?, ?, ?, ?, ?, ?, 4, ?, ?)""", emitter, transporter, processor, wasteTypeId, declaredKg, status, at, at);
         long id = lastId("manifest", "manifest_id");
         jdbc.update("""
                 INSERT INTO weighing (manifest_id, gross_kg, tare_kg, net_kg, weighed_at, processor_id, source, created_at)
                 VALUES (?, ? + 10000, 10000, ?, ?, ?, 'MANUAL', ?)""", id, netKg, netKg, at, processor, at);
-        jdbc.update("""
+        if (status.equals("PROCESSED")) jdbc.update("""
                 INSERT INTO manifest_history (manifest_id, from_status, to_status, actor_user_id, at)
                 SELECT ?, 'RECEIVED', 'PROCESSED', user_id, ? FROM `user` WHERE email = 'admin@recycle.com'""", id, at);
         return id;
@@ -82,7 +98,25 @@ public class SettlementFixture {
                 ON DUPLICATE KEY UPDATE balance = settlement_balance.balance + ?""", companyId, amount, amount);
     }
 
-    /** 이 기간의 settlement_run 행도 끝에 지운다. */
+    /** 대사 잡을 거치지 않고 만든 불일치 1행 (OPEN). 무게와 달은 인계서의 계근에서 가져온다. */
+    public long discrepancy(long manifestId, String method) {
+        if (runId == null) {
+            jdbc.update("INSERT INTO discrepancy_run (period, status, tolerance, baseline_n, manifest_count, discrepancy_count, started_at) VALUES ('1999-01', 'COMPLETED', 0.1, 20, 0, 0, NOW(6))");
+            runId = lastId("discrepancy_run", "run_id");
+        }
+        jdbc.update("""
+                INSERT INTO weighing_discrepancy (manifest_id, generator_id, period, declared_kg, net_kg, error_rate, method, status, detected_at, run_id)
+                SELECT m.manifest_id, m.emitter_id, DATE_FORMAT(w.weighed_at, '%Y-%m'), m.declared_kg, w.net_kg,
+                       ROUND((w.net_kg - m.declared_kg) / m.declared_kg, 4), ?, 'OPEN', NOW(6), ?
+                FROM manifest m JOIN weighing w ON w.manifest_id = m.manifest_id WHERE m.manifest_id = ?""", method, runId, manifestId);
+        return lastId("weighing_discrepancy", "discrepancy_id");
+    }
+
+    public String discrepancyStatus(long id) {
+        return jdbc.queryForObject("SELECT status FROM weighing_discrepancy WHERE discrepancy_id = ?", String.class, id);
+    }
+
+    /** 이 기간의 settlement_run · discrepancy_run 행도 끝에 지운다. */
     public String period(String period) {
         periods.add(period);
         return period;
@@ -101,6 +135,14 @@ public class SettlementFixture {
     }
 
     public void cleanUp() {
+        for (Long id : companies) { // FK 순서: 클레임 → 불일치 · 원장
+            jdbc.update("DELETE i FROM idempotency_record i JOIN claim c ON i.idempotency_key = CONCAT('claim-', c.claim_id) WHERE c.generator_id = ?", id);
+            jdbc.update("DELETE FROM claim WHERE generator_id = ?", id);
+            jdbc.update("DELETE FROM weighing_discrepancy WHERE generator_id = ?", id);
+            jdbc.update("DELETE FROM spc_baseline WHERE generator_id = ?", id);
+        }
+        if (runId != null) jdbc.update("DELETE FROM discrepancy_run WHERE run_id = ?", runId);
+        for (String period : periods) jdbc.update("DELETE FROM discrepancy_run WHERE period = ?", period);
         for (Long id : companies) {
             jdbc.update("DELETE FROM settlement_ledger WHERE company_id = ?", id);
             jdbc.update("DELETE FROM settlement_balance WHERE company_id = ?", id);
@@ -113,6 +155,7 @@ public class SettlementFixture {
         jdbc.update("DELETE FROM manifest WHERE waste_type_id = ?", wasteTypeId);
         jdbc.update("DELETE FROM unit_price WHERE waste_type_id = ?", wasteTypeId);
         jdbc.update("DELETE FROM waste_type WHERE waste_type_id = ?", wasteTypeId);
+        for (Long id : users) jdbc.update("DELETE FROM `user` WHERE user_id = ?", id);
         for (Long id : companies) jdbc.update("DELETE FROM company WHERE company_id = ?", id);
     }
 

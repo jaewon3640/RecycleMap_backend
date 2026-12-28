@@ -60,6 +60,14 @@ mqtt:
   username: ${MQTT_USERNAME:}
   password: ${MQTT_PASSWORD:}
 
+# ───────────────── 계근 대사 · SPC 관리도 (docs/w6-api-contract.md §1) ─────────────────
+recycle:
+  discrepancy:
+    tolerance: 0.10   # 고정 허용오차: |오차율| 이 이보다 크면 불일치
+  spc:
+    baseline-n: 20    # 배출자마다 처음 몇 건으로 관리한계를 정하나 (모자라면 SPC 판정 안 함)
+    run-length: 8     # 중심선의 같은 쪽으로 연속 몇 점이면 불일치인가
+
 # ───────────────── 모니터링 (Prometheus + Grafana) ─────────────────
 management:
   endpoints:

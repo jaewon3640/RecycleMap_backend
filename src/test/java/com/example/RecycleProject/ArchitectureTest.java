@@ -25,7 +25,7 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 모듈 경계 규칙. 모듈 = 루트 패키지 바로 아래의 패키지(auth, region, catalog, company, manifest, dispatch, settlement, scale, common).
+ * 모듈 경계 규칙. 모듈 = 루트 패키지 바로 아래의 패키지(auth, region, catalog, company, manifest, dispatch, settlement, scale, discrepancy, common).
  * 모듈의 최상위 패키지에 있는 클래스만 공개이고, {@code <module>.internal} 은 그 모듈만 쓴다.
  */
 @AnalyzeClasses(packages = ArchitectureTest.ROOT, importOptions = ImportOption.DoNotIncludeTests.class)
@@ -100,6 +100,26 @@ class ArchitectureTest {
                                     ROOT + ".manifest.WeighedShare",
                                     ROOT + ".dispatch.VehicleDispatchPort",
                                     ROOT + ".dispatch.VehicleDispatchPort$VehicleRef").contains(c.getName())));
+
+    /** 계근 대사 모듈은 인계서 · 정산을 ManifestDiscrepancyPort · SettlementAdjustPort 와 그 값 타입으로만 다룬다 (w6 계약 §0, §4). */
+    @ArchTest
+    static final ArchRule discrepancyUsesManifestAndSettlementOnlyThroughPorts =
+            classes().that().resideInAPackage(ROOT + ".discrepancy..")
+                    .should().onlyDependOnClassesThat(DescribedPredicate.describe(
+                            "are outside manifest and settlement, or are the two ports and their value types",
+                            c -> !Set.of("manifest", "settlement").contains(module(c)) || Set.of(
+                                    ROOT + ".manifest.ManifestDiscrepancyPort",
+                                    ROOT + ".manifest.WeighedManifest",
+                                    ROOT + ".settlement.SettlementAdjustPort",
+                                    ROOT + ".settlement.SettledCharge").contains(c.getName())));
+
+    /** 불일치 판정은 순수 Java 다: Spring · DB 없이 경계값을 검사하고, 저장된 숫자만으로 다시 계산할 수 있다. */
+    @ArchTest
+    static final ArchRule discrepancyJudgementIsPureJava =
+            classes().that().resideInAPackage(ROOT + ".discrepancy.internal.judgement..")
+                    .should().onlyDependOnClassesThat(DescribedPredicate.describe("are in java.* or the judgement package",
+                            c -> c.getPackageName().startsWith("java.") || c.isPrimitive()
+                                    || c.getPackageName().startsWith(ROOT + ".discrepancy.internal.judgement")));
 
     /**
      * 포트를 거치지 않고 모듈 경계를 넘는 JPA 연관관계 목록. 예외로 숨기지 않고 여기에 그대로 적는다.
