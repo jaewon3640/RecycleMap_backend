@@ -55,7 +55,7 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform {
-		excludeTags 'benchmark', 'concurrency'   // 벤치마크 · 경합 실험은 ./gradlew benchmark · concurrency 로만 (전체 테스트를 느리게 하지 않는다)
+		excludeTags 'benchmark', 'concurrency', 'settlement-experiment'   // 벤치마크 · 실험은 ./gradlew benchmark · concurrency · settlementExperiment 로만 (전체 테스트를 느리게 하지 않는다)
 	}
 }
 
@@ -82,6 +82,25 @@ tasks.register('benchmark', Test) {
 	classpath = sourceSets.test.runtimeClasspath
 	useJUnitPlatform {
 		includeTags 'benchmark'
+	}
+	outputs.upToDateWhen { false }
+	testLogging {
+		showStandardStreams = true
+	}
+}
+
+// W5 정산 실험 (docs/w5-settlement-experiments.md): 잔액 SUM vs 스냅샷 (원장 10만 건), 대사, 멱등성, 잡 재실행 방식 비교. 결과: build/settlement/*.md
+tasks.register('settlementExperiment', Test) {
+	description = '원장 10만 건에서 잔액 조회를 재고, 대사 감지율 · 멱등성 · 정산 잡 재실행 방식을 비교한다 (배터리로 돌린 노트북에서 약 4분).'
+	group = 'verification'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	useJUnitPlatform {
+		includeTags 'settlement-experiment'
+	}
+	// 많은 행을 넣고 지우므로 따로 정하지 않으면 전용 스키마를 쓴다 (테스트 스키마와 섞이지 않게)
+	if (!System.getenv('SPRING_DATASOURCE_URL')) {
+		environment 'SPRING_DATASOURCE_URL', 'jdbc:mysql://localhost:3306/recycle_exp_w5?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&createDatabaseIfNotExist=true'
 	}
 	outputs.upToDateWhen { false }
 	testLogging {
