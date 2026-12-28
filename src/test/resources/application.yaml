@@ -42,6 +42,9 @@ spring:
         format_sql: false
     open-in-view: false
 
+mqtt:
+  enabled: false   # 일반 테스트는 브로커 없이 ReadingReceiver 를 직접 부른다. 실제 브로커 테스트는 ./gradlew mqttExperiment
+
 logging:
   level:
     root: warn

@@ -10,6 +10,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 public interface ManifestRepository extends JpaRepository<Manifest, Long> {
@@ -39,12 +40,22 @@ public interface ManifestRepository extends JpaRepository<Manifest, Long> {
     List<Manifest> findByStatusForProcessor(@Param("status") ManifestStatus status, @Param("processorId") Long processorId,
                                             @Param("date") LocalDate date);
 
-    /** 정산 대상: PROCESSED 가 된 시각(이력)이 [from, to) 인 인계서 + 계근 순중량, id 오름차순. */
+    List<Manifest> findByStatusAndProcessorIdInOrderByIdAsc(ManifestStatus status, Collection<Long> processorIds);
+
+    @Query("select m.id from Manifest m where m.status = :status and m.processorId = :processorId and m.transporterId = :transporterId order by m.id")
+    List<Long> findIdsByParties(@Param("status") ManifestStatus status, @Param("processorId") Long processorId,
+                                @Param("transporterId") Long transporterId);
+
+    /**
+     * 정산 대상: PROCESSED 가 된 시각(이력)이 [from, to) 인 인계서 + 계근 순중량, id 오름차순.
+     * 경고 행(kind = WARNING)도 to = PROCESSED 일 수 있으므로 전이 행만 본다. 안 그러면 늦은 계근이 온 인계서가 두 번 정산된다.
+     */
     @Query("""
             select new com.example.RecycleProject.manifest.ProcessedManifest(
                 m.id, m.emitterId, m.transporterId, m.processorId, m.wasteTypeId, w.netKg, h.at)
             from Manifest m
             join ManifestHistory h on h.manifestId = m.id and h.toStatus = com.example.RecycleProject.manifest.ManifestStatus.PROCESSED
+                 and h.kind = com.example.RecycleProject.manifest.internal.domain.HistoryKind.TRANSITION
             join Weighing w on w.manifestId = m.id
             where m.status = com.example.RecycleProject.manifest.ManifestStatus.PROCESSED
               and h.at >= :from and h.at < :to and m.id > :afterId

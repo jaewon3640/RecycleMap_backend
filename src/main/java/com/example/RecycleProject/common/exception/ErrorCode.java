@@ -39,6 +39,7 @@ public enum ErrorCode {
     MANIFEST_NOT_FOUND(HttpStatus.NOT_FOUND, "인계서를 찾을 수 없습니다."),
     DISPATCH_NOT_FOUND(HttpStatus.NOT_FOUND, "배차를 찾을 수 없습니다."),
     VEHICLE_NOT_FOUND(HttpStatus.NOT_FOUND, "차량을 찾을 수 없습니다."),
+    PENDING_READING_NOT_FOUND(HttpStatus.NOT_FOUND, "보류된 계근을 찾을 수 없습니다."),
 
     // 405
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 HTTP 메서드입니다."),
@@ -50,6 +51,7 @@ public enum ErrorCode {
     ILLEGAL_TRANSITION(HttpStatus.CONFLICT, "허용되지 않는 상태 전이입니다."),
     CONCURRENT_MODIFICATION(HttpStatus.CONFLICT, "다른 사용자가 먼저 변경했습니다. 새로고침 후 다시 시도해주세요."),
     ALREADY_WEIGHED(HttpStatus.CONFLICT, "이미 계근된 인계서입니다."),
+    ALREADY_RESOLVED(HttpStatus.CONFLICT, "이미 처리되었거나 폐기된 보류 건입니다."),
     CAPACITY_EXCEEDED(HttpStatus.CONFLICT, "차량 적재 용량을 넘습니다."),
     ALREADY_DISPATCHED(HttpStatus.CONFLICT, "이미 배차되었습니다."),
     NOTHING_TO_DISPATCH(HttpStatus.CONFLICT, "배차할 인계서가 없습니다."),

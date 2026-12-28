@@ -55,6 +55,15 @@ logging:
     org.hibernate.SQL: debug                # 실행 SQL 출력
     org.hibernate.orm.jdbc.bind: trace      # 바인딩 파라미터 출력 (Hibernate 6)
 
+# ───────────────── 계근기 MQTT 구독 (docs/mqtt-api-contract.md) ─────────────────
+#   브로커: docker compose up -d mosquitto. 브로커가 없어도 앱은 뜨고, 붙을 때까지 다시 연결을 시도한다.
+mqtt:
+  enabled: ${MQTT_ENABLED:true}
+  url: ${MQTT_URL:tcp://localhost:1883}
+  client-id: ${MQTT_CLIENT_ID:recycle-app-scale}   # 고정: 바꾸면 브로커가 보관하던 메시지를 받지 못한다
+  username: ${MQTT_USERNAME:}
+  password: ${MQTT_PASSWORD:}
+
 # ───────────────── 모니터링 (Prometheus + Grafana) ─────────────────
 management:
   endpoints:

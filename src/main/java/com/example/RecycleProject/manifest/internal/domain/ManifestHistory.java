@@ -42,6 +42,11 @@ public class ManifestHistory {
     @Column(length = 500)
     private String memo;
 
+    /** 화면은 memo 문구가 아니라 이 값으로 경고 행을 구분한다 */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private HistoryKind kind;
+
     public static ManifestHistory of(ManifestStatusChanged event) {
         ManifestHistory h = new ManifestHistory();
         h.manifestId = event.manifestId();
@@ -50,6 +55,20 @@ public class ManifestHistory {
         h.actorUserId = event.actorUserId();
         h.at = event.at();
         h.memo = event.memo();
+        h.kind = HistoryKind.TRANSITION;
+        return h;
+    }
+
+    /** 상태가 바뀌지 않은 경고 행: from = to = 지금 상태. */
+    public static ManifestHistory warning(Manifest manifest, Long actorUserId, String memo) {
+        ManifestHistory h = new ManifestHistory();
+        h.manifestId = manifest.getId();
+        h.fromStatus = manifest.getStatus();
+        h.toStatus = manifest.getStatus();
+        h.actorUserId = actorUserId;
+        h.at = Manifests.now();
+        h.memo = memo;
+        h.kind = HistoryKind.WARNING;
         return h;
     }
 }

@@ -103,6 +103,12 @@ public class UserService implements UserQueryPort {
         return names;
     }
 
+    @Override
+    public Long scaleSystemUserId() {
+        return userRepository.findByEmail("system-scale")
+                .orElseThrow(() -> new IllegalStateException("system-scale 계정이 없습니다 (Flyway V6)")).getId();
+    }
+
     /** 소속 사업장 (로그인 응답용). 없으면 empty. */
     public Optional<CompanyView> findCompany(User user) {
         return companyQueryPort.findCompany(user.getCompanyId());

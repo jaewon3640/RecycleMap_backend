@@ -41,6 +41,10 @@ dependencies {
 	implementation 'org.flywaydb:flyway-core'
 	implementation 'org.flywaydb:flyway-mysql'
 
+	// 계근기 MQTT 구독 (scale 모듈). Paho 는 spring-integration-mqtt 의 선택 의존성이라 따로 적는다
+	implementation 'org.springframework.integration:spring-integration-mqtt'
+	implementation 'org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5'
+
 	implementation 'io.jsonwebtoken:jjwt-api:0.12.5'
 	compileOnly 'org.projectlombok:lombok'
 	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.5'
@@ -55,7 +59,7 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform {
-		excludeTags 'benchmark', 'concurrency', 'settlement-experiment'   // 벤치마크 · 실험은 ./gradlew benchmark · concurrency · settlementExperiment 로만 (전체 테스트를 느리게 하지 않는다)
+		excludeTags 'benchmark', 'concurrency', 'settlement-experiment', 'mqtt-experiment'   // 벤치마크 · 실험은 ./gradlew benchmark · concurrency · settlementExperiment · mqttExperiment 로만 (전체 테스트를 느리게 하지 않는다)
 	}
 }
 
@@ -102,6 +106,26 @@ tasks.register('settlementExperiment', Test) {
 	if (!System.getenv('SPRING_DATASOURCE_URL')) {
 		environment 'SPRING_DATASOURCE_URL', 'jdbc:mysql://localhost:3306/recycle_exp_w5?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&createDatabaseIfNotExist=true&rewriteBatchedStatements=true'
 	}
+	outputs.upToDateWhen { false }
+	testLogging {
+		showStandardStreams = true
+	}
+}
+
+// MQTT 계근 실험 (docs/mqtt-experiments.md): 실제 Mosquitto + 앱 프로세스 + 파이썬 시뮬레이터로 중복 · 유실 · 처리 지연을 잰다. 결과: build/mqtt/*.md
+//   준비: docker compose up -d mosquitto, pip install -r data-pipeline/requirements.txt (다른 파이썬이면 MQTT_SIM_PYTHON 에 경로)
+tasks.register('mqttExperiment', Test) {
+	description = '중복 10% 주입과 앱 강제 종료 30초에서 계근 중복 · 유실이 0 인지, 수신 → RECEIVED p95 가 얼마인지 잰다 (약 4분, 실제 Mosquitto 필요).'
+	group = 'verification'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	useJUnitPlatform {
+		includeTags 'mqtt-experiment'
+	}
+	if (!System.getenv('SPRING_DATASOURCE_URL')) {
+		environment 'SPRING_DATASOURCE_URL', 'jdbc:mysql://localhost:3306/recycle_exp_mqtt?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&createDatabaseIfNotExist=true&rewriteBatchedStatements=true'
+	}
+	systemProperty 'app.classpath', sourceSets.main.runtimeClasspath.asPath   // 강제 종료할 앱은 운영과 같은 클래스패스로 따로 띄운다
 	outputs.upToDateWhen { false }
 	testLogging {
 		showStandardStreams = true

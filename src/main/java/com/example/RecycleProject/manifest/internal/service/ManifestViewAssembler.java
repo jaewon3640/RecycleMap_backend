@@ -63,12 +63,13 @@ class ManifestViewAssembler {
         List<ManifestDTO.HistoryView> history = rows.stream()
                 .map(h -> new ManifestDTO.HistoryView(h.getFromStatus(), h.getToStatus(),
                         new ManifestDTO.ActorRef(h.getActorUserId(), names.get(h.getActorUserId())),
-                        toOffset(h.getAt()), h.getMemo()))
+                        toOffset(h.getAt()), h.getMemo(), h.getKind()))
                 .toList();
 
         ManifestDTO.WeighingView weighingView = (weighing == null) ? null : new ManifestDTO.WeighingView(
                 weighing.getGrossKg(), weighing.getTareKg(), weighing.getNetKg(),
-                toOffset(weighing.getWeighedAt()), weighing.getSource(), weighing.getScaleId());
+                toOffset(weighing.getWeighedAt()), weighing.getSource(), weighing.getScaleId(),
+                weighing.getAllocation(), weighing.getTruckNetKg());
 
         boolean canWeigh = weighing == null
                 && m.getStatus() == ManifestStatus.IN_TRANSIT

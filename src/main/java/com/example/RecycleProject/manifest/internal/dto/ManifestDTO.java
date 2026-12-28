@@ -1,9 +1,12 @@
 package com.example.RecycleProject.manifest.internal.dto;
 
 import com.example.RecycleProject.catalog.WasteTypeView;
+import com.example.RecycleProject.manifest.ManifestDetailView;
 import com.example.RecycleProject.manifest.ManifestStatus;
 import com.example.RecycleProject.manifest.ManifestSummary;
 import com.example.RecycleProject.manifest.ManifestSummary.CompanyRef;
+import com.example.RecycleProject.manifest.internal.domain.Allocation;
+import com.example.RecycleProject.manifest.internal.domain.HistoryKind;
 import com.example.RecycleProject.manifest.internal.domain.WeighingSource;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -48,11 +51,14 @@ public final class ManifestDTO {
     public record ActorRef(Long id, String name) {
     }
 
+    /** allocation 이 PROPORTIONAL 이면 netKg 는 트럭 전체(truckNetKg = gross - tare) 중 이 인계서 몫이다 (mqtt §5c-3). */
     public record WeighingView(BigDecimal grossKg, BigDecimal tareKg, BigDecimal netKg,
-                               OffsetDateTime weighedAt, WeighingSource source, Long scaleId) {
+                               OffsetDateTime weighedAt, WeighingSource source, Long scaleId,
+                               Allocation allocation, BigDecimal truckNetKg) {
     }
 
-    public record HistoryView(ManifestStatus from, ManifestStatus to, ActorRef actor, OffsetDateTime at, String memo) {
+    public record HistoryView(ManifestStatus from, ManifestStatus to, ActorRef actor, OffsetDateTime at, String memo,
+                              HistoryKind kind) {
     }
 
     /** ManifestDetail = ManifestSummary + version · memo · weighing · history · allowedTransitions · canWeigh */
@@ -62,7 +68,7 @@ public final class ManifestDTO {
                          OffsetDateTime createdAt, OffsetDateTime updatedAt,
                          Long version, String memo, WeighingView weighing, List<HistoryView> history,
                          List<ManifestStatus> allowedTransitions, boolean canWeigh,
-                         LocalDate pickupDate, ManifestSummary.Window window, int serviceMinutes) {
+                         LocalDate pickupDate, ManifestSummary.Window window, int serviceMinutes) implements ManifestDetailView {
     }
 
     /** 목록: 마지막 페이지면 nextCursor = null (계약 §4b-5) */
