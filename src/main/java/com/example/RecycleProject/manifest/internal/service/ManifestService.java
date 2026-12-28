@@ -7,10 +7,14 @@ import com.example.RecycleProject.common.exception.ErrorCode;
 import com.example.RecycleProject.company.CompanyQueryPort;
 import com.example.RecycleProject.company.CompanyRole;
 import com.example.RecycleProject.company.CompanyView;
+import com.example.RecycleProject.company.PickupDefaults;
+import com.example.RecycleProject.manifest.DispatchMembershipPort;
+import com.example.RecycleProject.manifest.ManifestCancelled;
 import com.example.RecycleProject.manifest.ManifestStatus;
 import com.example.RecycleProject.manifest.internal.domain.Manifest;
 import com.example.RecycleProject.manifest.internal.domain.ManifestStatusChanged;
 import com.example.RecycleProject.manifest.internal.domain.Manifests;
+import com.example.RecycleProject.manifest.internal.domain.Pickup;
 import com.example.RecycleProject.manifest.internal.domain.Weighing;
 import com.example.RecycleProject.manifest.internal.dto.ManifestDTO;
 import com.example.RecycleProject.manifest.internal.repository.ManifestRepository;
@@ -30,7 +34,7 @@ import java.util.List;
 /**
  * 인계서 생성 · 조회 · 전이 · 수기 계근.
  * 전이 / 계근 요청의 검사 순서 (계약 §4b-2):
- * 404 MANIFEST_NOT_FOUND → 403 ACCESS_DENIED(당사자·역할) → 400 INVALID_INPUT → 409 ILLEGAL_TRANSITION(계근: ALREADY_WEIGHED)
+ * 404 MANIFEST_NOT_FOUND → 403 ACCESS_DENIED(당사자·역할) → 400 INVALID_INPUT → 409 ILLEGAL_TRANSITION(계근: ALREADY_WEIGHED, 배차 중 ASSIGNED: ALREADY_DISPATCHED)
  * → 409 CONCURRENT_MODIFICATION(version 불일치, 또는 커밋 직전 @Version 충돌). 401 은 Security entryPoint 가 먼저 막는다.
  */
 @Service
@@ -48,6 +52,7 @@ public class ManifestService {
     private final WasteTypeQueryPort wasteTypeQueryPort;
     private final ManifestViewAssembler assembler;
     private final ApplicationEventPublisher events;
+    private final DispatchMembershipPort dispatchMembership; // 구현은 dispatch 모듈 (의존 방향 dispatch → manifest)
 
     /** 수거 요청. 배출 회사 = 로그인 사용자의 회사 (역할 검사는 컨트롤러 @PreAuthorize). */
     @Transactional
@@ -63,9 +68,16 @@ public class ManifestService {
         if (declaredKg.signum() == 0) throw Manifests.invalid("declaredKg 는 0보다 커야 합니다.");
         requireCompany(request.processorId(), CompanyRole.PROCESSOR, "processorId");
         checkMemo(request.memo());
+        Integer serviceMinutes = serviceMinutes(request.serviceMinutes());
+        PickupDefaults defaults = companyQueryPort.findPickupDefaults(List.of(emitter.id())).get(emitter.id());
+        Pickup pickup = Pickup.of(request.pickupDate(), request.windowOpen(), request.windowClose(), serviceMinutes, defaults);
+        if (!pickup.open().isBefore(pickup.close())) { // 한쪽만 준 경우도 회사 기본값을 채운 뒤 본다 (§4f-1)
+            throw Manifests.invalid("시간창 " + pickup.open() + " ~ " + pickup.close() + " 은(는) 시작이 끝보다 빨라야 합니다 (빈 쪽은 회사 기본값).");
+        }
 
         Manifest manifest = manifestRepository.save(
-                Manifest.request(emitter.id(), request.processorId(), request.wasteTypeId(), declaredKg, request.memo()));
+                Manifest.request(emitter.id(), request.processorId(), request.wasteTypeId(), declaredKg, request.memo())
+                        .withPickup(request.pickupDate(), request.windowOpen(), request.windowClose(), serviceMinutes));
         events.publishEvent(manifest.requestedEvent(actor));
         flush();
         return assembler.detail(manifest, actor);
@@ -130,6 +142,11 @@ public class ManifestService {
             throw new ApiException(ErrorCode.ILLEGAL_TRANSITION, manifest.getStatus() + " → " + to + " 전이는 허용되지 않습니다.");
         }
 
+        // 409 ALREADY_DISPATCHED: PLANNED 배차에 든 인계서는 배차 확정으로만 ASSIGNED 가 된다 (계약 §4d)
+        if (to == ManifestStatus.ASSIGNED && dispatchMembership.isInPlannedDispatch(manifestId)) {
+            throw new ApiException(ErrorCode.ALREADY_DISPATCHED, "배차(PLANNED)에 든 인계서입니다. 배차 확정으로 배정하세요.");
+        }
+
         // 409 CONCURRENT_MODIFICATION
         checkVersion(manifest, request.version());
 
@@ -138,6 +155,9 @@ public class ManifestService {
                 : manifest.transitTo(to, actor, request.memo());
         flush();                      // 인계서 UPDATE 먼저 (아래 flush() 주석의 잠금 순서)
         events.publishEvent(changed); // 그다음 이력 INSERT, 같은 트랜잭션
+        if (to == ManifestStatus.CANCELLED) {
+            events.publishEvent(new ManifestCancelled(manifestId)); // 배차 모듈이 PLANNED 배차에서 정지점을 뺀다 (같은 트랜잭션)
+        }
         return assembler.detail(manifest, actor);
     }
 
@@ -192,6 +212,15 @@ public class ManifestService {
         if (!manifest.getVersion().equals(expected)) {
             throw new ApiException(ErrorCode.CONCURRENT_MODIFICATION);
         }
+    }
+
+    /** serviceMinutes: 선택, 1 이상 정수 (0 · 음수 · 소수는 400, §4f-2). 하루(1440분)를 넘을 수 없다. */
+    private static Integer serviceMinutes(BigDecimal value) {
+        if (value == null) return null;
+        if (value.signum() <= 0 || value.stripTrailingZeros().scale() > 0 || value.compareTo(BigDecimal.valueOf(1440)) > 0) {
+            throw Manifests.invalid("serviceMinutes 는 1 이상 1440 이하의 정수입니다.");
+        }
+        return value.intValueExact();
     }
 
     private static void checkMemo(String memo) {

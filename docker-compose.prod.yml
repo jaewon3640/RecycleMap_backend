@@ -45,6 +45,25 @@ services:
       timeout: 5s
       retries: 5
   # ──────────────────────────────────
+  # Mosquitto (계근기 MQTT 브로커)
+  # ──────────────────────────────────
+  mosquitto:
+    image: eclipse-mosquitto:2.0.22
+    container_name: recycle-mosquitto
+    restart: unless-stopped
+    logging: *default-logging
+    # 포트를 열지 않는다: 외부 계근기를 붙일 때 인증 · TLS 와 함께 연다 (mosquitto/mosquitto.conf)
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto-data:/mosquitto/data
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "mosquitto_sub", "-t", "$$SYS/broker/version", "-C", "1", "-W", "3"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────
   # Spring Boot App (Docker Hub 이미지 사용)
   # ──────────────────────────────────
   app:
@@ -61,13 +80,14 @@ services:
       - "8080:8080"
     environment:
       SPRING_PROFILES_ACTIVE: prod
-      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/${MYSQL_DATABASE}?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/${MYSQL_DATABASE}?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&rewriteBatchedStatements=true
       SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
       SPRING_JPA_SHOW_SQL: "false"      # 운영 SQL 로그 끔(디스크 폭증 방지). 측정 시에만 true
       JWT_SECRET: ${JWT_SECRET}
+      MQTT_URL: tcp://mosquitto:1883
 
 
   # ──────────────────────────────────
@@ -125,6 +145,7 @@ services:
       - prometheus
 
 volumes:
+  mosquitto-data:
   mysql-data:
   redis-data:
   prometheus-data:

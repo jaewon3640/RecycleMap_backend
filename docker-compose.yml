@@ -41,6 +41,25 @@ services:
       retries: 5
 
   # ──────────────────────────────────
+  # Mosquitto (계근기 MQTT 브로커)
+  # ──────────────────────────────────
+  mosquitto:
+    image: eclipse-mosquitto:2.0.22
+    container_name: recycle-mosquitto
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1883:1883"   # 인증이 없으므로 이 PC 에서만
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - mosquitto-data:/mosquitto/data
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "mosquitto_sub", "-t", "$$SYS/broker/version", "-C", "1", "-W", "3"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ──────────────────────────────────
   # Spring Boot App
   # ──────────────────────────────────
   app:
@@ -57,12 +76,13 @@ services:
     ports:
       - "8080:8080"
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/${MYSQL_DATABASE}?serverTimezone=Asia/Seoul&characterEncoding=UTF-8
+      SPRING_DATASOURCE_URL: jdbc:mysql://db:3306/${MYSQL_DATABASE}?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&rewriteBatchedStatements=true
       SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME}
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD}
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
       JWT_SECRET: ${JWT_SECRET}
+      MQTT_URL: tcp://mosquitto:1883
 
   # ──────────────────────────────────
   # React Frontend (nginx)
@@ -79,5 +99,6 @@ services:
       - "3000:80"
 
 volumes:
+  mosquitto-data:
   mysql-data:
   redis-data:

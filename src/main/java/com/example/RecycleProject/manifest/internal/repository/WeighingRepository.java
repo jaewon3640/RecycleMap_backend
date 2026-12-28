@@ -14,4 +14,7 @@ public interface WeighingRepository extends JpaRepository<Weighing, Long> {
     boolean existsByManifestId(Long manifestId);
 
     List<Weighing> findByManifestIdIn(Collection<Long> manifestIds);
+
+    /** 계근기 메시지로 남긴 계근, 넣은 순서 (= 정지점 · 요청 순서). */
+    List<Weighing> findByMessageIdInOrderByIdAsc(Collection<String> messageIds);
 }

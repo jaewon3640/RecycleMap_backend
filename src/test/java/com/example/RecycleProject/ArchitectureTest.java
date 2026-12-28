@@ -25,7 +25,7 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 모듈 경계 규칙. 모듈 = 루트 패키지 바로 아래의 패키지(auth, region, catalog, board, feedback, company, manifest, common).
+ * 모듈 경계 규칙. 모듈 = 루트 패키지 바로 아래의 패키지(auth, region, catalog, board, feedback, company, manifest, dispatch, settlement, scale, common).
  * 모듈의 최상위 패키지에 있는 클래스만 공개이고, {@code <module>.internal} 은 그 모듈만 쓴다.
  */
 @AnalyzeClasses(packages = ArchitectureTest.ROOT, importOptions = ImportOption.DoNotIncludeTests.class)
@@ -47,6 +47,59 @@ class ArchitectureTest {
             classes().that().resideInAPackage(ROOT + ".common..")
                     .should().onlyDependOnClassesThat(DescribedPredicate.describe("are in common or outside the project",
                             c -> !c.getPackageName().startsWith(ROOT) || module(c).equals("common")));
+
+    /** 배차 알고리즘은 순수 Java 다: Spring · JPA · 프로젝트의 다른 패키지를 모른다 (implementation-plan §5-2). */
+    @ArchTest
+    static final ArchRule dispatchAlgorithmIsPureJava =
+            classes().that().resideInAPackage(ROOT + ".dispatch.internal.algorithm..")
+                    .should().onlyDependOnClassesThat(DescribedPredicate.describe("are in java.* or the algorithm package",
+                            c -> c.getPackageName().startsWith("java.") || c.isPrimitive()
+                                    || c.getPackageName().startsWith(ROOT + ".dispatch.internal.algorithm")));
+
+    /**
+     * 배차 모듈은 인계서를 manifestPort(ManifestDispatchPort)와 그 값 타입으로만 다룬다 (w4 계약 §2, implementation-plan §5 DoD).
+     * internal 접근 금지 규칙보다 좁다: manifest 의 다른 공개 클래스가 생겨도 배차는 쓰지 못한다.
+     */
+    @ArchTest
+    static final ArchRule dispatchUsesManifestOnlyThroughPort =
+            classes().that().resideInAPackage(ROOT + ".dispatch..")
+                    .should().onlyDependOnClassesThat(DescribedPredicate.describe(
+                            "are outside manifest, or are ManifestDispatchPort and its value types",
+                            c -> !module(c).equals("manifest") || Set.of(
+                                    ROOT + ".manifest.ManifestDispatchPort",
+                                    ROOT + ".manifest.DispatchMembershipPort",   // manifest 가 묻고 dispatch 가 구현 (§4d)
+                                    ROOT + ".manifest.ManifestCancelled",        // 취소 이벤트 → 정지점 빼기 (§4d)
+                                    ROOT + ".manifest.DispatchableManifest",
+                                    ROOT + ".manifest.ManifestSummary",
+                                    ROOT + ".manifest.ManifestSummary$CompanyRef",
+                                    ROOT + ".manifest.ManifestStatus").contains(c.getName())));
+
+    /** 정산 모듈은 인계서 · 계근을 ManifestSettlementPort 와 그 값 타입으로만 읽는다 (w5 계약 §0, implementation-plan §6). */
+    @ArchTest
+    static final ArchRule settlementUsesManifestOnlyThroughPort =
+            classes().that().resideInAPackage(ROOT + ".settlement..")
+                    .should().onlyDependOnClassesThat(DescribedPredicate.describe(
+                            "are outside manifest, or are ManifestSettlementPort and its value type",
+                            c -> !module(c).equals("manifest") || Set.of(
+                                    ROOT + ".manifest.ManifestSettlementPort",
+                                    ROOT + ".manifest.ProcessedManifest").contains(c.getName())));
+
+    /** 계근기 모듈은 인계서 · 배차를 ManifestWeighingPort · VehicleDispatchPort 와 그 값 타입으로만 다룬다 (mqtt 계약 §1). */
+    @ArchTest
+    static final ArchRule scaleUsesManifestAndDispatchOnlyThroughPorts =
+            classes().that().resideInAPackage(ROOT + ".scale..")
+                    .should().onlyDependOnClassesThat(DescribedPredicate.describe(
+                            "are outside manifest and dispatch, or are the weighing ports and their value types",
+                            c -> !Set.of("manifest", "dispatch").contains(module(c)) || Set.of(
+                                    ROOT + ".manifest.ManifestWeighingPort",
+                                    ROOT + ".manifest.ManifestDetailView",
+                                    ROOT + ".manifest.ManifestStatus",
+                                    ROOT + ".manifest.ManifestSummary",
+                                    ROOT + ".manifest.ScaleWeighing",
+                                    ROOT + ".manifest.WeighableManifest",
+                                    ROOT + ".manifest.WeighedShare",
+                                    ROOT + ".dispatch.VehicleDispatchPort",
+                                    ROOT + ".dispatch.VehicleDispatchPort$VehicleRef").contains(c.getName())));
 
     /**
      * 포트를 거치지 않고 모듈 경계를 넘는 JPA 연관관계 목록. 예외로 숨기지 않고 여기에 그대로 적는다.
