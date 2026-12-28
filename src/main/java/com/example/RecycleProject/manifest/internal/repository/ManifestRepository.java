@@ -1,6 +1,7 @@
 package com.example.RecycleProject.manifest.internal.repository;
 
 import com.example.RecycleProject.manifest.ManifestStatus;
+import com.example.RecycleProject.manifest.ProcessedManifest;
 import com.example.RecycleProject.manifest.internal.domain.Manifest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -8,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public interface ManifestRepository extends JpaRepository<Manifest, Long> {
@@ -36,4 +38,17 @@ public interface ManifestRepository extends JpaRepository<Manifest, Long> {
             order by m.id asc""")
     List<Manifest> findByStatusForProcessor(@Param("status") ManifestStatus status, @Param("processorId") Long processorId,
                                             @Param("date") LocalDate date);
+
+    /** 정산 대상: PROCESSED 가 된 시각(이력)이 [from, to) 인 인계서 + 계근 순중량, id 오름차순. */
+    @Query("""
+            select new com.example.RecycleProject.manifest.ProcessedManifest(
+                m.id, m.emitterId, m.transporterId, m.processorId, m.wasteTypeId, w.netKg, h.at)
+            from Manifest m
+            join ManifestHistory h on h.manifestId = m.id and h.toStatus = com.example.RecycleProject.manifest.ManifestStatus.PROCESSED
+            join Weighing w on w.manifestId = m.id
+            where m.status = com.example.RecycleProject.manifest.ManifestStatus.PROCESSED
+              and h.at >= :from and h.at < :to and m.id > :afterId
+            order by m.id asc""")
+    List<ProcessedManifest> findProcessedBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
+                                                 @Param("afterId") long afterId, Pageable pageable);
 }

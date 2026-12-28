@@ -54,6 +54,10 @@ public enum ErrorCode {
     ALREADY_DISPATCHED(HttpStatus.CONFLICT, "이미 배차되었습니다."),
     NOTHING_TO_DISPATCH(HttpStatus.CONFLICT, "배차할 인계서가 없습니다."),
     TIME_WINDOW_VIOLATION(HttpStatus.CONFLICT, "수거 시간창 또는 차량 근무 시간을 지킬 수 없습니다."),
+    SETTLEMENT_RUNNING(HttpStatus.CONFLICT, "같은 기간의 정산이 이미 실행 중입니다."),
+    DUPLICATE_PRICE(HttpStatus.CONFLICT, "같은 폐기물 종류 · 역할 · 적용일의 단가가 이미 있습니다."),
+    IDEMPOTENCY_KEY_REUSED(HttpStatus.CONFLICT, "같은 Idempotency-Key 로 다른 요청이 이미 처리되었습니다."),
+    OVERPAYMENT(HttpStatus.CONFLICT, "잔액보다 많은 금액입니다."),
 
     // 500
     SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다.");
