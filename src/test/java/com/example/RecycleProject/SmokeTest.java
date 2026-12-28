@@ -104,35 +104,6 @@ class SmokeTest extends BaseTest {
     }
 
     @Test
-    @DisplayName("GET /api/board — 페이지 목록(Page 형태)")
-    void boardList() throws Exception {
-        mockMvc.perform(get("/api/board").param("page", "0").param("size", "5"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.content.length()").value(5))
-                .andExpect(jsonPath("$.content[0].title").exists())
-                .andExpect(jsonPath("$.totalElements").isNumber());
-    }
-
-    @Test
-    @DisplayName("GET /api/board/cursor — lastId 로 다음 페이지를 이어 받고, id 는 내림차순이며 겹치지 않는다")
-    void boardCursor() throws Exception {
-        String page1 = mockMvc.perform(get("/api/board/cursor").param("size", "3"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(3))
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        List<Integer> ids1 = JsonPath.read(page1, "$[*].id");
-        assertThat(ids1).isSortedAccordingTo((a, b) -> Integer.compare(b, a));
-
-        int lastId = ids1.get(ids1.size() - 1);
-        String page2 = mockMvc.perform(get("/api/board/cursor")
-                        .param("lastId", String.valueOf(lastId)).param("size", "3"))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
-        List<Integer> ids2 = JsonPath.read(page2, "$[*].id");
-        assertThat(ids2).isNotEmpty().allMatch(id -> id < lastId);
-    }
-
-    @Test
     @DisplayName("POST /api/auth/refresh — 로그인 때 받은 refresh 로 새 access 를 받는다, 위조 토큰은 401")
     void authRefresh() throws Exception {
         String email = "smoke-refresh@test.com";

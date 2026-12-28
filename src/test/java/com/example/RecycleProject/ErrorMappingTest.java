@@ -29,12 +29,6 @@ class ErrorMappingTest extends BaseTest {
     // ---------- 404 ----------
 
     @Test
-    @DisplayName("없는 게시물 조회 → 404 BOARD_NOT_FOUND")
-    void boardNotFound() throws Exception {
-        expectError(mockMvc.perform(get("/api/board/999999999")), 404, "BOARD_NOT_FOUND");
-    }
-
-    @Test
     @DisplayName("없는 지역의 배출 일정 조회 → 404 REGION_NOT_FOUND")
     void regionNotFound() throws Exception {
         expectError(mockMvc.perform(get("/api/schedules/region/999999999")), 404, "REGION_NOT_FOUND");
@@ -179,7 +173,7 @@ class ErrorMappingTest extends BaseTest {
     @Test
     @DisplayName("인증 없이 보호된 엔드포인트 → SecurityConfig entryPoint 의 401 유지")
     void unauthenticatedStays401() throws Exception {
-        mockMvc.perform(post("/api/board/write")
+        mockMvc.perform(post("/api/user/region")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
                 .andExpect(status().isUnauthorized());

@@ -91,11 +91,6 @@ public class UserService implements UserQueryPort {
     }
 
     @Override
-    public Optional<User> findUser(Long userId) {
-        return userRepository.findById(userId);
-    }
-
-    @Override
     public Map<Long, String> findNames(Collection<Long> userIds) {
         Map<Long, String> names = new HashMap<>();
         if (userIds.isEmpty()) return names;

@@ -75,20 +75,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/schedules/**").permitAll()
                         .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/regions").permitAll()
 
-                        // 2. 게시판 조회는 인증 불필요, 작성/수정/삭제는 인증 필요
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/board", "/api/board/**").permitAll()
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/boardReply/**").permitAll()
-                        .requestMatchers("/api/board/write").authenticated()
-                        .requestMatchers("/api/board/**").authenticated()
-                        .requestMatchers("/api/boardReply/**").authenticated()
-
-
-                        // 3. 인증이 필요한 다른 경로들
+                        // 2. 인증이 필요한 다른 경로들
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/api/user/region").authenticated()
-                        .requestMatchers("/api/feedbacks/save").authenticated()
-                        // 전체 문의 목록은 관리자 화면 전용
-                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/feedbacks/admin").hasRole(Role.ADMIN.name())
 
                         .anyRequest().authenticated()
                 )

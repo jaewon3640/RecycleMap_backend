@@ -20,7 +20,7 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
-    locations: classpath:db/migration, classpath:db/demo   # SmokeTest 등이 데모 게시글을 읽는다 (데모 스크립트도 멱등)
+    locations: classpath:db/migration, classpath:db/demo   # 여러 테스트가 데모 계정을 쓴다 (데모 스크립트도 멱등)
 
   sql:
     init:

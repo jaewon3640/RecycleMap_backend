@@ -84,23 +84,7 @@ class LoggedOutTokenTest extends BaseTest {
 
     @ParameterizedTest(name = "{0} {1}")
     @CsvSource({
-            "POST,   /api/board/write",
-            "PUT,    /api/board/1",
-            "DELETE, /api/board/1",
-            "POST,   /api/boardReply/1",
-            "PUT,    /api/boardReply/1",
-            "DELETE, /api/boardReply/1",
             "POST,   /api/user/region",
-            "POST,   /api/feedbacks/save",
-            "PUT,    /api/feedbacks/1",
-            "DELETE, /api/feedbacks/1",
-            "GET,    /api/feedbacks/my",
-            "GET,    /api/feedbacks/trash/1",
-            "GET,    /api/feedbacks/admin",
-            "POST,   /api/feedback-reply/1",
-            "PUT,    /api/feedback-reply/1",
-            "DELETE, /api/feedback-reply/1",
-            "GET,    /api/feedback-reply?feedbackId=1",
     })
     @DisplayName("보호된 엔드포인트: 못 쓰는 토큰은 모두 entryPoint 의 401 을 받는다")
     void protectedEndpointsStay401(String method, String url) throws Exception {
@@ -124,10 +108,6 @@ class LoggedOutTokenTest extends BaseTest {
     @ParameterizedTest
     @ValueSource(strings = {
             "/api/regions",
-            "/api/board",
-            "/api/board/search?title=a",
-            "/api/board/cursor?size=3",
-            "/api/boardReply?boardId=1",
             "/api/schedules/region/1",
             "/api/schedules/disposalOne?regionId=1&category=PLASTIC",
             "/api/trash-detail/one-trash?regionId=1&category=PLASTIC",
