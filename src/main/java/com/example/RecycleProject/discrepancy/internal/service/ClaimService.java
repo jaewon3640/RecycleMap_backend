@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -119,15 +120,19 @@ public class ClaimService {
 
     private List<DiscrepancyDTO.ClaimView> views(List<Claim> claims) {
         Map<Long, Discrepancy> discrepancies = discrepancyRepository.findAll(claims.stream().map(Claim::getDiscrepancyId).toList());
-        Map<Long, SettledCharge> charges = settlementPort.findCharges(discrepancies.values().stream().map(Discrepancy::manifestId).collect(Collectors.toSet()));
+        Set<Long> manifestIds = discrepancies.values().stream().map(Discrepancy::manifestId).collect(Collectors.toSet());
+        Map<Long, SettledCharge> charges = settlementPort.findCharges(manifestIds);
+        Map<Long, YearMonth> expectedPeriods = settlementPort.findExpectedPeriods(manifestIds);
         Map<Long, CompanyView> companies = companyQueryPort.findCompanies(claims.stream().map(Claim::getGeneratorId).collect(Collectors.toSet()));
         return claims.stream().map(c -> {
             Discrepancy d = discrepancies.get(c.getDiscrepancyId());
             SettledCharge charge = charges.get(d.manifestId());
+            YearMonth expectedPeriod = charge == null ? expectedPeriods.get(d.manifestId()) : charge.period();
             return new DiscrepancyDTO.ClaimView(c.getId(), d.id(), d.manifestId(), c.getGeneratorId(), companies.get(c.getGeneratorId()).name(),
                     d.declaredKg(), d.netKg(), d.errorRate(), d.method(), c.getClaimedKg(), c.getReason(), c.getStatus(),
                     charge == null ? null : charge.adjustmentFor(c.getClaimedKg()),
-                    charge == null ? null : charge.period().toString(), c.getDecidedBy(), Discrepancies.toOffset(c.getDecidedAt()),
+                    charge == null ? null : charge.period().toString(), expectedPeriod == null ? null : expectedPeriod.toString(),
+                    c.getDecidedBy(), Discrepancies.toOffset(c.getDecidedAt()),
                     c.getDecisionMemo(), c.getAdjustLedgerId(), c.getCreatedBy(), Discrepancies.toOffset(c.getCreatedAt()), c.getVersion());
         }).toList();
     }

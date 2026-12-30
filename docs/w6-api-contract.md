@@ -94,6 +94,7 @@ POST /api/claims/{id}/reject             ADMIN  {memo}   → 200 claim
 5. **검사 순서:** 클레임 만들 때 `CLAIM_EXISTS`를 `INVALID_DISCREPANCY_STATUS`보다 먼저. 미래 달은 `period`·`from`·`to`를 받는 모든 곳에서 400. `period` 없음이 400인 곳은 `POST runs`와 `GET spc/summary`뿐이고, `GET discrepancies`·`GET runs`는 `period`가 없으면 모든 달을 준다.
 6. **표현:** SPC 판정(Rule 1·Rule 2)은 화면에서 "확정 오류"가 아니라 **"확인할 신호"**로 보여 준다(Rule 2 정밀도가 낮음, 실험 결과). FIXED만 "허용오차 초과"로 표시.
 7. **백엔드가 정한 것 확정:** 관리도는 전체 이력으로 즉시 계산(잡 전에도 보임), `EMITTER_STAFF` = GENERATOR, 오차율 상한 99999.9999, `claimedKg` 최대 999,999,999.999, reason·memo 500자, 수락 본문 생략 가능, `expectedAdjustAmount`는 끝난 클레임에도 계산.
+9. **정산 예정 달 (2026-12-30 추가):** 클레임 응답에 `expectedSettlementPeriod` 추가 = 그 인계서가 `PROCESSED`된 달(KST, W5 정산 기준), 아직 처리 전이면 `null`. 이미 정산됐으면 `settlementPeriod`와 같다. `NOT_SETTLED` 안내는 `expectedSettlementPeriod`가 있으면 "YYYY-MM 정산 후 수락 가능", `null`이면 "처리 완료 후 정산하면 수락 가능". §4c-3의 "측정 달" 기준 안내는 이것으로 바꾼다.
 8. **실험 기대치 수정 (§7-3):** 신고량 −8%는 오차율 +8.7%라 고정 10%도 편향 점의 26.5%를 잡는다. "고정 10%는 못 잡는다"가 아니라 "고정 10%는 26.5%·중앙값 3건, I-MR은 93.8%·중앙값 1건"이 측정 결과다.
 
 ## 5. 오류 추가

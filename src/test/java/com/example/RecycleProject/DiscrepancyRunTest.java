@@ -237,6 +237,7 @@ class DiscrepancyRunTest {
         call(post("/api/settlements/" + PERIOD + "/run"), admin, null).andExpect(status().isOk()).andExpect(jsonPath("$.manifestCount").value(1));
         assertThat(fx.ledgerSum(emitter)).isEqualTo(216000);
         call(post("/api/claims/" + c + "/accept"), admin, "{\"memo\":\"확인\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.settlementPeriod").value(PERIOD)).andExpect(jsonPath("$.expectedSettlementPeriod").value(PERIOD))
                 .andExpect(jsonPath("$.expectedAdjustAmount").value(-36000)).andExpect(jsonPath("$.adjustLedgerId").isNumber());
         assertThat(fx.ledgerSum(emitter)).isEqualTo(180000).isEqualTo(fx.snapshot(emitter)); // 처음부터 1000kg 로 정산한 것과 같다
         call(post("/api/settlements/reconcile"), admin, null).andExpect(status().isOk())

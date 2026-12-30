@@ -43,10 +43,12 @@ public final class DiscrepancyDTO {
                                   DiscrepancyStatus status, OffsetDateTime detectedAt, long runId, String dismissMemo) {
     }
 
-    /** expectedAdjustAmount: 수락하면 원장에 쓸 금액(원). settlementPeriod: 그 인계서 CHARGE 원장의 기간. 둘 다 정산 전이면 null. */
+    /** expectedAdjustAmount: 수락하면 원장에 쓸 금액(원). settlementPeriod: 그 인계서 CHARGE 원장의 기간. 둘 다 정산 전이면 null.
+     * expectedSettlementPeriod: 정산에 들어갈 달 = PROCESSED 된 달. 처리 전이면 null, 정산됐으면 settlementPeriod 와 같다 (계약 §4c-9). */
     public record ClaimView(Long id, Long discrepancyId, long manifestId, Long generatorId, String generatorName,
                             BigDecimal declaredKg, BigDecimal netKg, BigDecimal errorRate, DiscrepancyMethod method,
                             BigDecimal claimedKg, String reason, ClaimStatus status, Long expectedAdjustAmount, String settlementPeriod,
+                            String expectedSettlementPeriod,
                             Long decidedBy, OffsetDateTime decidedAt, String decisionMemo, Long adjustLedgerId,
                             Long createdBy, OffsetDateTime createdAt, Long version) {
     }

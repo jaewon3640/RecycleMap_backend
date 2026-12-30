@@ -52,6 +52,13 @@ class SettlementAdjustAdapter implements SettlementAdjustPort {
         return result;
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, YearMonth> findExpectedPeriods(Collection<Long> manifestIds) {
+        return manifestPort.findProcessed(manifestIds).stream()
+                .collect(Collectors.toMap(ProcessedManifest::id, m -> YearMonth.from(m.processedAt())));
+    }
+
     /**
      * 정산에 쓴 단가. 원장에는 금액만 있고, 정산한 뒤에 과거 적용일의 단가가 추가될 수도 있다.
      * 그래서 처리일에 유효한 단가 중 원장 금액이 그대로 나오는 가장 최근 것을 고른다. 없으면 원장 금액에서 거꾸로 구한다.

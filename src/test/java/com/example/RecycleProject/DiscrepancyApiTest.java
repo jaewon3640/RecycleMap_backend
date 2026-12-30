@@ -5,6 +5,7 @@ import com.example.RecycleProject.auth.User;
 import com.example.RecycleProject.auth.internal.jwt.JwtTokenProvider;
 import com.example.RecycleProject.auth.internal.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,7 @@ class DiscrepancyApiTest extends BaseTest {
     @Autowired private JwtTokenProvider jwt;
     @Autowired private UserRepository userRepository;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private EntityManager em;
 
     private SettlementFixture fx;
     private long emitterCo, otherCo, transporterCo, processorCo, emitterUser;
@@ -218,14 +220,14 @@ class DiscrepancyApiTest extends BaseTest {
         long m = manifest(emitterCo, 1000, 1200);
         long d = fx.discrepancy(m, "FIXED"), sibling = fx.discrepancy(m, "SPC_RULE1");
         perform(post("/api/claims"), emitter, claimBody(d, "1000.125", "트럭 공차가 틀렸습니다")).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.length()").value(21))
+                .andExpect(jsonPath("$.length()").value(22))
                 .andExpect(jsonPath("$.id").isNumber()).andExpect(jsonPath("$.discrepancyId").value(d)).andExpect(jsonPath("$.manifestId").value(m))
                 .andExpect(jsonPath("$.generatorId").value(emitterCo)).andExpect(jsonPath("$.generatorName", startsWith("정산EMITTER")))
                 .andExpect(jsonPath("$.declaredKg").value(1000.0)).andExpect(jsonPath("$.netKg").value(1200.0))
                 .andExpect(jsonPath("$.errorRate").value(0.2)).andExpect(jsonPath("$.method").value("FIXED"))
                 .andExpect(jsonPath("$.claimedKg").value(1000.125)).andExpect(jsonPath("$.reason").value("트럭 공차가 틀렸습니다"))
                 .andExpect(jsonPath("$.status").value("OPEN")).andExpect(jsonPath("$.expectedAdjustAmount").value(nullValue())) // 정산 전
-                .andExpect(jsonPath("$.settlementPeriod").value(nullValue()))
+                .andExpect(jsonPath("$.settlementPeriod").value(nullValue())).andExpect(jsonPath("$.expectedSettlementPeriod").value("2001-03"))
                 .andExpect(jsonPath("$.decidedBy").value(nullValue())).andExpect(jsonPath("$.decidedAt").value(nullValue()))
                 .andExpect(jsonPath("$.decisionMemo").value(nullValue())).andExpect(jsonPath("$.adjustLedgerId").value(nullValue()))
                 .andExpect(jsonPath("$.createdBy").value(emitterUser)).andExpect(jsonPath("$.createdAt", endsWith("+09:00")))
@@ -276,6 +278,24 @@ class DiscrepancyApiTest extends BaseTest {
     }
 
     @Test
+    @DisplayName("정산 예정 달: 처리 전이면 null, 처리되면 계근한 달이 아니라 PROCESSED 된 달, 정산되면 settlementPeriod 와 같다 (§4c-9)")
+    void expectedSettlementPeriod() throws Exception {
+        LocalDateTime lastOfMarch = LocalDateTime.of(2001, 3, 31, 23, 59, 59);
+        long m = fx.weighed(emitterCo, transporterCo, processorCo, 1000, 1200, lastOfMarch, "RECEIVED");
+        String url = "/api/claims/" + claim(fx.discrepancy(m, "FIXED"), "950");
+        perform(get(url), emitter, null).andExpect(jsonPath("$.expectedSettlementPeriod").value(nullValue())).andExpect(jsonPath("$.settlementPeriod").value(nullValue()));
+
+        jdbc.update("UPDATE manifest SET status = 'PROCESSED' WHERE manifest_id = ?", m);
+        jdbc.update("INSERT INTO manifest_history (manifest_id, from_status, to_status, actor_user_id, at) VALUES (?, 'RECEIVED', 'PROCESSED', ?, '2001-04-01 00:00:00')", m, emitterUser);
+        em.clear();
+        perform(get(url), emitter, null).andExpect(jsonPath("$.expectedSettlementPeriod").value("2001-04")).andExpect(jsonPath("$.settlementPeriod").value(nullValue()));
+        perform(get("/api/claims"), emitter, null).andExpect(jsonPath("$.items[0].expectedSettlementPeriod").value("2001-04"));
+
+        settle(m, emitterCo, 1200, "2001-04");
+        perform(get(url), emitter, null).andExpect(jsonPath("$.expectedSettlementPeriod").value("2001-04")).andExpect(jsonPath("$.settlementPeriod").value("2001-04"));
+    }
+
+    @Test
     @DisplayName("수락: 정산 전이면 409 NOT_SETTLED 이고 아무것도 바뀌지 않는다")
     void acceptNotSettled() throws Exception {
         long d = discrepancy(emitterCo, "FIXED");
@@ -299,6 +319,7 @@ class DiscrepancyApiTest extends BaseTest {
         long c = claim(d, "1000.5");
         // (1000.5 - 1200) × 77777 / 1000 = -15516.5115 → -15517
         perform(get("/api/claims/" + c), admin, null).andExpect(jsonPath("$.expectedAdjustAmount").value(-15517))
+                .andExpect(jsonPath("$.expectedSettlementPeriod").value("2001-04"))
                 .andExpect(jsonPath("$.settlementPeriod").value("2001-04"));   // 계근한 달(3월)이 아니라 CHARGE 의 기간
 
         String body = perform(post("/api/claims/" + c + "/accept"), admin, null).andExpect(status().isOk()) // memo 는 선택: 본문이 없어도 된다
