@@ -38,9 +38,12 @@ public final class Discrepancies {
         return at == null ? null : at.atZone(ZONE).toOffsetDateTime();
     }
 
+    /** 없음 · 형식 오류 · 미래 달은 400. 잡 실행과 조회가 같은 규칙이다 (계약 §4c-5). */
     public static YearMonth period(String value, String field) {
         if (value == null || !PERIOD.matcher(value).matches()) throw invalid(field + " 는 YYYY-MM 형식이어야 합니다.");
-        return YearMonth.parse(value);
+        YearMonth period = YearMonth.parse(value);
+        if (period.isAfter(currentPeriod())) throw invalid(field + " 는 미래 달일 수 없습니다.");
+        return period;
     }
 
     /** 생략 · 빈 값이면 null (조건 없음). */

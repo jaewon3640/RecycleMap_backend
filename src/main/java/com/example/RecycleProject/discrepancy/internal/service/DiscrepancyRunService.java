@@ -44,7 +44,6 @@ public class DiscrepancyRunService {
     /** manifestCount · discrepancyCount 는 이번에 새로 찾은 수가 아니라 그 달 전체 수다 (다시 돌려도 같다). */
     public DiscrepancyDTO.RunResult run(String periodParam) {
         YearMonth period = Discrepancies.period(periodParam, "period");
-        if (period.isAfter(Discrepancies.currentPeriod())) throw Discrepancies.invalid("미래 달은 대사할 수 없습니다.");
 
         LocalDateTime startedAt = Discrepancies.now();
         long runId = runRepository.start(period, settings.tolerance(), settings.baselineN(), startedAt, startedAt.minus(STALE_AFTER))

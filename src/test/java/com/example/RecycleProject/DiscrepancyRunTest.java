@@ -106,7 +106,9 @@ class DiscrepancyRunTest {
         assertThat(jdbc.queryForObject("SELECT CAST(ucl AS CHAR) FROM spc_baseline WHERE generator_id = ?", String.class, emitter)).isEqualTo("0.06319150");
 
         mockMvc.perform(get("/api/discrepancies/runs?period=" + PERIOD).header("Authorization", "Bearer " + admin)).andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].status", contains("COMPLETED", "COMPLETED"))).andExpect(jsonPath("$[1].runId").value(first))
+                .andExpect(jsonPath("$[*].status", contains("COMPLETED", "COMPLETED"))).andExpect(jsonPath("$[1].id").value(first))
+                .andExpect(jsonPath("$[0].length()").value(9)).andExpect(jsonPath("$[0].period").value(PERIOD))
+                .andExpect(jsonPath("$[0].startedAt", endsWith("+09:00")))
                 .andExpect(jsonPath("$[0].tolerance").value(0.1)).andExpect(jsonPath("$[0].baselineN").value(20))
                 .andExpect(jsonPath("$[0].manifestCount").value(4)).andExpect(jsonPath("$[0].discrepancyCount").value(4))
                 .andExpect(jsonPath("$[0].finishedAt", endsWith("+09:00")));

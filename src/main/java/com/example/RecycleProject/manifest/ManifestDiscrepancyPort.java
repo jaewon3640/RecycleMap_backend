@@ -19,4 +19,7 @@ public interface ManifestDiscrepancyPort {
 
     /** 배출 회사 → 그 기간의 대상 건수. */
     Map<Long, Integer> countWeighed(LocalDateTime from, LocalDateTime to);
+
+    /** 배출 회사 → 지금까지의 대상 건수 (모든 달). 대상이 없는 회사는 결과에 없다. */
+    Map<Long, Integer> countHistory(Collection<Long> emitterIds);
 }

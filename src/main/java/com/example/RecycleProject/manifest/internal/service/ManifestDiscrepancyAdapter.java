@@ -36,7 +36,15 @@ class ManifestDiscrepancyAdapter implements ManifestDiscrepancyPort {
 
     @Override
     public Map<Long, Integer> countWeighed(LocalDateTime from, LocalDateTime to) {
-        return manifestRepository.countWeighedByEmitter(from, to).stream()
-                .collect(Collectors.toMap(row -> (Long) row[0], row -> ((Long) row[1]).intValue()));
+        return counts(manifestRepository.countWeighedByEmitter(from, to));
+    }
+
+    @Override
+    public Map<Long, Integer> countHistory(Collection<Long> emitterIds) {
+        return emitterIds.isEmpty() ? Map.of() : counts(manifestRepository.countWeighedByEmitters(emitterIds));
+    }
+
+    private static Map<Long, Integer> counts(List<Object[]> rows) {
+        return rows.stream().collect(Collectors.toMap(row -> (Long) row[0], row -> ((Long) row[1]).intValue()));
     }
 }

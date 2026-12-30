@@ -9,7 +9,7 @@ import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 
-/** 계근 대사 · SPC · 클레임 API 요청·응답 (docs/w6-api-contract.md §3, §4, §4b). 필드 이름은 계약 그대로다. */
+/** 계근 대사 · SPC · 클레임 API 요청·응답 (docs/w6-api-contract.md §3, §4, §4b, §4c). 필드 이름은 계약 그대로다. */
 public final class DiscrepancyDTO {
 
     private DiscrepancyDTO() {
@@ -33,7 +33,8 @@ public final class DiscrepancyDTO {
     public record RunResult(long runId, String period, RunStatus status, int manifestCount, int discrepancyCount, boolean rerun) {
     }
 
-    public record RunView(long runId, String period, RunStatus status, BigDecimal tolerance, int baselineN, int manifestCount,
+    /** 실행 기록 1행 (discrepancy_run). 실행 응답 RunResult 와 달리 식별자 이름이 id 다 (계약 §4c-4). */
+    public record RunView(long id, String period, RunStatus status, BigDecimal tolerance, int baselineN, int manifestCount,
                           int discrepancyCount, OffsetDateTime startedAt, OffsetDateTime finishedAt) {
     }
 
@@ -42,10 +43,10 @@ public final class DiscrepancyDTO {
                                   DiscrepancyStatus status, OffsetDateTime detectedAt, long runId, String dismissMemo) {
     }
 
-    /** expectedAdjustAmount: 수락하면 원장에 쓸 금액(원). 아직 정산되지 않은 인계서면 null. */
+    /** expectedAdjustAmount: 수락하면 원장에 쓸 금액(원). settlementPeriod: 그 인계서 CHARGE 원장의 기간. 둘 다 정산 전이면 null. */
     public record ClaimView(Long id, Long discrepancyId, long manifestId, Long generatorId, String generatorName,
                             BigDecimal declaredKg, BigDecimal netKg, BigDecimal errorRate, DiscrepancyMethod method,
-                            BigDecimal claimedKg, String reason, ClaimStatus status, Long expectedAdjustAmount,
+                            BigDecimal claimedKg, String reason, ClaimStatus status, Long expectedAdjustAmount, String settlementPeriod,
                             Long decidedBy, OffsetDateTime decidedAt, String decisionMemo, Long adjustLedgerId,
                             Long createdBy, OffsetDateTime createdAt, Long version) {
     }
@@ -60,6 +61,8 @@ public final class DiscrepancyDTO {
     public record ChartView(long generatorId, BaselineView baseline, List<ChartPoint> points) {
     }
 
-    public record SummaryRow(long generatorId, String name, int points, int rule1Count, int rule2Count, int fixedCount) {
+    /** baselineCount: 지금까지의 대상 건수(모든 달). baselineReady: 그 수가 기준 건수(baseline-n) 이상이라 SPC 로 판정할 수 있다. */
+    public record SummaryRow(long generatorId, String name, int points, int rule1Count, int rule2Count, int fixedCount,
+                             boolean baselineReady, int baselineCount) {
     }
 }

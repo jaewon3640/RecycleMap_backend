@@ -85,6 +85,17 @@ POST /api/claims/{id}/reject             ADMIN  {memo}   → 200 claim
 7. **인계서의 달:** `weighed_at`의 달(KST). 대사 잡·차트 `from`/`to`·요약 모두 같은 기준.
 8. **판정 값:** 어디서나 소수 4자리로 반올림해 저장한 `e`로 판정(DB만 보고 재현 가능).
 
+## 4c. 추가 결정 2 (2026-12-30, 양쪽 1차 구현 뒤 — 백엔드 080008b · 프론트 e51d8b2)
+
+1. **SPC 요약 건수:** 백엔드 기준(저장된 불일치 행 수, 모든 상태)으로 통일. 잡을 돌리기 전이면 0. 프론트는 재계산하지 않고 응답 값을 그대로 쓴다. `points`는 그 달 대상 건수.
+2. **SPC 요약에 기준선 상태 추가:** 행마다 `baselineReady`(boolean)와 `baselineCount`(지금까지 대상 건수). `baselineReady=false`면 표에 "기준 건수 부족(n/20)".
+3. **클레임 응답에 `settlementPeriod` 추가:** 그 인계서 `CHARGE` 원장의 기간(YYYY-MM), 정산 전이면 `null`. `NOT_SETTLED` 안내는 측정 달(§4b-7)로 "YYYY-MM 정산 후 수락 가능"이라고 쓴다.
+4. **실행 기록(`GET /discrepancies/runs`):** 응답은 `discrepancy_run` 행 배열 `[{id, period, status, tolerance, baselineN, manifestCount, discrepancyCount, startedAt, finishedAt}]`, 최신 먼저. 백엔드 실제 응답이 다르면 백엔드가 이 모양으로 맞춘다.
+5. **검사 순서:** 클레임 만들 때 `CLAIM_EXISTS`를 `INVALID_DISCREPANCY_STATUS`보다 먼저. 미래 달은 `period`·`from`·`to`를 받는 모든 곳에서 400. `period` 없음이 400인 곳은 `POST runs`와 `GET spc/summary`뿐이고, `GET discrepancies`·`GET runs`는 `period`가 없으면 모든 달을 준다.
+6. **표현:** SPC 판정(Rule 1·Rule 2)은 화면에서 "확정 오류"가 아니라 **"확인할 신호"**로 보여 준다(Rule 2 정밀도가 낮음, 실험 결과). FIXED만 "허용오차 초과"로 표시.
+7. **백엔드가 정한 것 확정:** 관리도는 전체 이력으로 즉시 계산(잡 전에도 보임), `EMITTER_STAFF` = GENERATOR, 오차율 상한 99999.9999, `claimedKg` 최대 999,999,999.999, reason·memo 500자, 수락 본문 생략 가능, `expectedAdjustAmount`는 끝난 클레임에도 계산.
+8. **실험 기대치 수정 (§7-3):** 신고량 −8%는 오차율 +8.7%라 고정 10%도 편향 점의 26.5%를 잡는다. "고정 10%는 못 잡는다"가 아니라 "고정 10%는 26.5%·중앙값 3건, I-MR은 93.8%·중앙값 1건"이 측정 결과다.
+
 ## 5. 오류 추가
 
 | code | HTTP | 언제 |

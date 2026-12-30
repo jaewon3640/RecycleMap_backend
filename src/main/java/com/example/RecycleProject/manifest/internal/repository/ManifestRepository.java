@@ -105,4 +105,14 @@ public interface ManifestRepository extends JpaRepository<Manifest, Long> {
               and m.declaredKg > 0 and w.weighedAt >= :from and w.weighedAt < :to
             group by m.emitterId""")
     List<Object[]> countWeighedByEmitter(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
+
+    /** 위와 같지만 기간 없이 전체 이력: [회사 id, 건수]. */
+    @Query("""
+            select m.emitterId, count(m) from Manifest m join Weighing w on w.manifestId = m.id
+            where m.emitterId in :emitterIds
+              and m.status in (com.example.RecycleProject.manifest.ManifestStatus.RECEIVED,
+                               com.example.RecycleProject.manifest.ManifestStatus.PROCESSED)
+              and m.declaredKg > 0
+            group by m.emitterId""")
+    List<Object[]> countWeighedByEmitters(@Param("emitterIds") Collection<Long> emitterIds);
 }

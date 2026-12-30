@@ -16,6 +16,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
+import java.time.ZoneId;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -165,6 +167,30 @@ class DiscrepancyApiTest extends BaseTest {
     }
 
     @Test
+    @DisplayName("미래 달은 잡 실행뿐 아니라 조회도 400, 이번 달은 된다 (§4c-5)")
+    void futurePeriod() throws Exception {
+        YearMonth now = YearMonth.now(ZoneId.of("Asia/Seoul"));
+        String chart = "/api/spc/generators/" + emitterCo + "/chart?from=";
+        for (String url : List.of("/api/discrepancies?period=%s", "/api/discrepancies/runs?period=%s", "/api/spc/summary?period=%s", chart + now + "&to=%s")) {
+            expectCode(perform(get(url.formatted(now.plusMonths(1))), admin, null), 400, "INVALID_INPUT");
+            perform(get(url.formatted(now)), admin, null).andExpect(status().isOk());
+        }
+        expectCode(perform(post("/api/discrepancies/runs?period=" + now.plusMonths(1)), admin, null), 400, "INVALID_INPUT");
+        for (String url : List.of("/api/discrepancies", "/api/discrepancies/runs")) perform(get(url), admin, null).andExpect(status().isOk()); // 생략 = 모든 달
+    }
+
+    @Test
+    @DisplayName("검사 순서: 열린 클레임이 있는 인계서면 닫힌 행으로 클레임해도 INVALID_DISCREPANCY_STATUS 보다 CLAIM_EXISTS 가 먼저 (§4c-5)")
+    void claimExistsBeforeStatus() throws Exception {
+        long m = manifest(emitterCo, 1000, 1200);
+        long open = fx.discrepancy(m, "FIXED"), closed = fx.discrepancy(m, "SPC_RULE1");
+        perform(post("/api/discrepancies/" + closed + "/dismiss"), admin, "{\"memo\":\"확인함\"}").andExpect(status().isOk());
+        expectCode(perform(post("/api/claims"), emitter, claimBody(closed, "950", "x")), 409, "INVALID_DISCREPANCY_STATUS");
+        claim(open, "950");
+        expectCode(perform(post("/api/claims"), emitter, claimBody(closed, "950", "x")), 409, "CLAIM_EXISTS");
+    }
+
+    @Test
     @DisplayName("dismiss: memo 필수(500자), OPEN 일 때만, 닫은 뒤에는 클레임도 못 한다")
     void dismiss() throws Exception {
         long d = discrepancy(emitterCo, "FIXED");
@@ -192,13 +218,14 @@ class DiscrepancyApiTest extends BaseTest {
         long m = manifest(emitterCo, 1000, 1200);
         long d = fx.discrepancy(m, "FIXED"), sibling = fx.discrepancy(m, "SPC_RULE1");
         perform(post("/api/claims"), emitter, claimBody(d, "1000.125", "트럭 공차가 틀렸습니다")).andExpect(status().isCreated())
-                .andExpect(jsonPath("$.length()").value(20))
+                .andExpect(jsonPath("$.length()").value(21))
                 .andExpect(jsonPath("$.id").isNumber()).andExpect(jsonPath("$.discrepancyId").value(d)).andExpect(jsonPath("$.manifestId").value(m))
                 .andExpect(jsonPath("$.generatorId").value(emitterCo)).andExpect(jsonPath("$.generatorName", startsWith("정산EMITTER")))
                 .andExpect(jsonPath("$.declaredKg").value(1000.0)).andExpect(jsonPath("$.netKg").value(1200.0))
                 .andExpect(jsonPath("$.errorRate").value(0.2)).andExpect(jsonPath("$.method").value("FIXED"))
                 .andExpect(jsonPath("$.claimedKg").value(1000.125)).andExpect(jsonPath("$.reason").value("트럭 공차가 틀렸습니다"))
                 .andExpect(jsonPath("$.status").value("OPEN")).andExpect(jsonPath("$.expectedAdjustAmount").value(nullValue())) // 정산 전
+                .andExpect(jsonPath("$.settlementPeriod").value(nullValue()))
                 .andExpect(jsonPath("$.decidedBy").value(nullValue())).andExpect(jsonPath("$.decidedAt").value(nullValue()))
                 .andExpect(jsonPath("$.decisionMemo").value(nullValue())).andExpect(jsonPath("$.adjustLedgerId").value(nullValue()))
                 .andExpect(jsonPath("$.createdBy").value(emitterUser)).andExpect(jsonPath("$.createdAt", endsWith("+09:00")))
@@ -271,10 +298,12 @@ class DiscrepancyApiTest extends BaseTest {
         jdbc.update("UPDATE weighing_discrepancy SET status = 'DISMISSED' WHERE discrepancy_id = ?", closed);
         long c = claim(d, "1000.5");
         // (1000.5 - 1200) × 77777 / 1000 = -15516.5115 → -15517
-        perform(get("/api/claims/" + c), admin, null).andExpect(jsonPath("$.expectedAdjustAmount").value(-15517));
+        perform(get("/api/claims/" + c), admin, null).andExpect(jsonPath("$.expectedAdjustAmount").value(-15517))
+                .andExpect(jsonPath("$.settlementPeriod").value("2001-04"));   // 계근한 달(3월)이 아니라 CHARGE 의 기간
 
         String body = perform(post("/api/claims/" + c + "/accept"), admin, null).andExpect(status().isOk()) // memo 는 선택: 본문이 없어도 된다
                 .andExpect(jsonPath("$.status").value("ACCEPTED")).andExpect(jsonPath("$.expectedAdjustAmount").value(-15517))
+                .andExpect(jsonPath("$.settlementPeriod").value("2001-04"))
                 .andExpect(jsonPath("$.adjustLedgerId").isNumber()).andExpect(jsonPath("$.version").value(1))
                 .andReturn().getResponse().getContentAsString();
         int ledgerId = JsonPath.read(body, "$.adjustLedgerId");
@@ -371,6 +400,21 @@ class DiscrepancyApiTest extends BaseTest {
                 .andExpect(jsonPath(row + ".rule1Count", contains(0))).andExpect(jsonPath(row + ".rule2Count", contains(1)))
                 .andExpect(jsonPath(row + ".name", contains(startsWith("정산EMITTER"))))
                 .andExpect(jsonPath(other + ".points", contains(1))).andExpect(jsonPath(other + ".fixedCount", contains(0)));
+    }
+
+    @Test
+    @DisplayName("요약의 기준선 상태: 모든 달의 대상 건수로 세고 19건이면 false, 20건이면 true (§4c-2)")
+    void summaryBaseline() throws Exception {
+        for (int i = 0; i < 18; i++) weighed(emitterCo, 1000, 1000, LocalDateTime.of(2001, 1, 1 + i, 9, 0));
+        manifest(emitterCo, 1000, 1000);
+        fx.weighed(emitterCo, transporterCo, processorCo, 1000, 1000, AT, "REJECTED"); // 대상 아님
+        String row = "$[?(@.generatorId == " + emitterCo + ")]";
+        perform(get("/api/spc/summary?period=2001-03"), admin, null).andExpect(jsonPath(row + ".points", contains(1)))
+                .andExpect(jsonPath(row + ".length()", contains(8)))
+                .andExpect(jsonPath(row + ".baselineCount", contains(19))).andExpect(jsonPath(row + ".baselineReady", contains(false)));
+        weighed(emitterCo, 1000, 1000, AT.plusMonths(2)); // 조회한 달보다 뒤의 건도 "지금까지"에 들어간다
+        perform(get("/api/spc/summary?period=2001-03"), admin, null).andExpect(jsonPath(row + ".points", contains(1)))
+                .andExpect(jsonPath(row + ".baselineCount", contains(20))).andExpect(jsonPath(row + ".baselineReady", contains(true)));
     }
 
     // ───────────────────────── helpers ─────────────────────────

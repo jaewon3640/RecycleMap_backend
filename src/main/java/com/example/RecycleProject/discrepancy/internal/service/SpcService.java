@@ -6,6 +6,7 @@ import com.example.RecycleProject.common.exception.ErrorCode;
 import com.example.RecycleProject.company.CompanyQueryPort;
 import com.example.RecycleProject.company.CompanyRole;
 import com.example.RecycleProject.company.CompanyView;
+import com.example.RecycleProject.discrepancy.internal.config.DiscrepancySettings;
 import com.example.RecycleProject.discrepancy.internal.domain.Discrepancies;
 import com.example.RecycleProject.discrepancy.internal.domain.DiscrepancyMethod;
 import com.example.RecycleProject.discrepancy.internal.domain.JudgedManifest;
@@ -44,6 +45,7 @@ public class SpcService {
     private final ManifestDiscrepancyPort manifestPort;
     private final DiscrepancyRepository discrepancyRepository;
     private final CompanyQueryPort companyQueryPort;
+    private final DiscrepancySettings settings;
 
     /**
      * 관리도. 저장된 기준선이 아니라 지금 이력으로 다시 판정한다: 점과 한계선이 늘 같은 데이터에서 나오고, 대사 잡을 돌리기 전에도 볼 수 있다.
@@ -77,7 +79,7 @@ public class SpcService {
         return new DiscrepancyDTO.ChartView(generatorId, view(history.baseline()), points);
     }
 
-    /** 배출자별 한 줄, 회사 id 순. points 는 그 달 대상 건수, 방식별 건수는 대사 잡이 저장한 불일치 행 수 (잡을 돌리기 전에는 0). */
+    /** 배출자별 한 줄, 회사 id 순. points 는 그 달 대상 건수, 방식별 건수는 대사 잡이 저장한 불일치 행 수 (잡을 돌리기 전에는 0). 기준선 상태는 그 달이 아니라 전체 이력으로 본다. */
     public List<DiscrepancyDTO.SummaryRow> summary(String periodParam) {
         YearMonth period = Discrepancies.period(periodParam, "period");
         Map<Long, Integer> points = manifestPort.countWeighed(period.atDay(1).atStartOfDay(), period.plusMonths(1).atDay(1).atStartOfDay());
@@ -88,10 +90,13 @@ public class SpcService {
         Set<Long> generatorIds = new TreeSet<>(points.keySet());
         generatorIds.addAll(counts.keySet());
         Map<Long, CompanyView> companies = companyQueryPort.findCompanies(generatorIds);
+        Map<Long, Integer> history = manifestPort.countHistory(generatorIds);
         return generatorIds.stream().map(id -> {
             Map<DiscrepancyMethod, Integer> c = counts.getOrDefault(id, Map.of());
+            int baselineCount = history.getOrDefault(id, 0);
             return new DiscrepancyDTO.SummaryRow(id, companies.get(id).name(), points.getOrDefault(id, 0),
-                    c.getOrDefault(DiscrepancyMethod.SPC_RULE1, 0), c.getOrDefault(DiscrepancyMethod.SPC_RULE2, 0), c.getOrDefault(DiscrepancyMethod.FIXED, 0));
+                    c.getOrDefault(DiscrepancyMethod.SPC_RULE1, 0), c.getOrDefault(DiscrepancyMethod.SPC_RULE2, 0), c.getOrDefault(DiscrepancyMethod.FIXED, 0),
+                    baselineCount >= settings.baselineN(), baselineCount);
         }).toList();
     }
 

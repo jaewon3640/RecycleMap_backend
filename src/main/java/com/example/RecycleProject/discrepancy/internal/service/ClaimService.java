@@ -126,7 +126,8 @@ public class ClaimService {
             SettledCharge charge = charges.get(d.manifestId());
             return new DiscrepancyDTO.ClaimView(c.getId(), d.id(), d.manifestId(), c.getGeneratorId(), companies.get(c.getGeneratorId()).name(),
                     d.declaredKg(), d.netKg(), d.errorRate(), d.method(), c.getClaimedKg(), c.getReason(), c.getStatus(),
-                    charge == null ? null : charge.adjustmentFor(c.getClaimedKg()), c.getDecidedBy(), Discrepancies.toOffset(c.getDecidedAt()),
+                    charge == null ? null : charge.adjustmentFor(c.getClaimedKg()),
+                    charge == null ? null : charge.period().toString(), c.getDecidedBy(), Discrepancies.toOffset(c.getDecidedAt()),
                     c.getDecisionMemo(), c.getAdjustLedgerId(), c.getCreatedBy(), Discrepancies.toOffset(c.getCreatedAt()), c.getVersion());
         }).toList();
     }
