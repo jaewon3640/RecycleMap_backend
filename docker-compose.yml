@@ -60,6 +60,44 @@ services:
       retries: 5
 
   # ──────────────────────────────────
+  # Kafka (차량 위치 · 인계서 이벤트). KRaft 단일 노드, 로컬 측정 전용 — 운영 compose 에는 없다 (docs/w7-api-contract.md §0)
+  # ──────────────────────────────────
+  kafka:
+    image: apache/kafka:3.9.1
+    container_name: recycle-kafka
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:9092:9092"   # 인증이 없으므로 이 PC 에서만
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENERS: HOST://:9092,INTERNAL://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: HOST://localhost:9092,INTERNAL://kafka:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: HOST:PLAINTEXT,INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"   # 토픽은 앱이 파티션 수를 정해 만든다
+      # 보존 제한은 파티션마다 걸린다: 64MB × 11 파티션(vehicle.location 6, manifest.events 3, DLT 2) ≈ 최대 704MB
+      KAFKA_LOG_RETENTION_BYTES: 67108864
+      KAFKA_LOG_SEGMENT_BYTES: 16777216
+      KAFKA_LOG_RETENTION_HOURS: 24
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx256m"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    mem_limit: 640m   # 힙 256MB + 메타스페이스 · 다이렉트 버퍼 · 페이지 캐시
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+  # ──────────────────────────────────
   # Spring Boot App
   # ──────────────────────────────────
   app:
@@ -83,6 +121,7 @@ services:
       SPRING_DATA_REDIS_PORT: 6379
       JWT_SECRET: ${JWT_SECRET}
       MQTT_URL: tcp://mosquitto:1883
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
 
   # ──────────────────────────────────
   # React Frontend (nginx)
@@ -99,6 +138,7 @@ services:
       - "3000:80"
 
 volumes:
+  kafka-data:
   mosquitto-data:
   mysql-data:
   redis-data:
