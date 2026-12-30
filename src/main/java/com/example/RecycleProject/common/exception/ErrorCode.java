@@ -66,7 +66,11 @@ public enum ErrorCode {
     NOT_SETTLED(HttpStatus.CONFLICT, "아직 정산되지 않은 인계서입니다. 월 정산을 먼저 실행해주세요."),
 
     // 500
-    SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다.");
+    SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다."),
+
+    // 503
+    TRACKING_DISABLED(HttpStatus.SERVICE_UNAVAILABLE, "위치추적이 꺼져 있습니다."),
+    TRACKING_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "위치를 지금 받을 수 없습니다. 잠시 후 다시 보내주세요.");
 
     private final HttpStatus status;
     private final String defaultMessage;

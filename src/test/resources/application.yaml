@@ -5,6 +5,13 @@ jwt:
   refresh-exp-days: 14
 
 spring:
+  # 일반 테스트는 브로커 없이 돈다: 소비자를 시작하지 않고, 소비 메서드를 직접 부른다
+  kafka:
+    listener:
+      auto-startup: false
+    admin:
+      auto-create: false
+
   data:
     redis:
       host: ${SPRING_REDIS_HOST:localhost}
@@ -41,6 +48,11 @@ spring:
       hibernate:
         format_sql: false
     open-in-view: false
+
+recycle:
+  tracking:
+    enabled: false     # 켜야 하는 테스트만 properties 로 켠다 (TrackingTestBase). 실제 브로커 테스트는 ./gradlew kafkaTest
+    schedules: false
 
 mqtt:
   enabled: false   # 일반 테스트는 브로커 없이 ReadingReceiver 를 직접 부른다. 실제 브로커 테스트는 ./gradlew mqttExperiment

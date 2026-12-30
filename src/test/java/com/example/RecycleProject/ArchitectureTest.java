@@ -25,7 +25,7 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * 모듈 경계 규칙. 모듈 = 루트 패키지 바로 아래의 패키지(auth, region, catalog, company, manifest, dispatch, settlement, scale, discrepancy, common).
+ * 모듈 경계 규칙. 모듈 = 루트 패키지 바로 아래의 패키지(auth, region, catalog, company, manifest, dispatch, settlement, scale, discrepancy, tracking, outbox, common).
  * 모듈의 최상위 패키지에 있는 클래스만 공개이고, {@code <module>.internal} 은 그 모듈만 쓴다.
  */
 @AnalyzeClasses(packages = ArchitectureTest.ROOT, importOptions = ImportOption.DoNotIncludeTests.class)
@@ -112,6 +112,15 @@ class ArchitectureTest {
                                     ROOT + ".manifest.WeighedManifest",
                                     ROOT + ".settlement.SettlementAdjustPort",
                                     ROOT + ".settlement.SettledCharge").contains(c.getName())));
+
+    /** 위치추적 모듈은 차량 · 배차를 TrackingDispatchPort 로만, 인계서는 상태 값으로만 안다 (w7 계약 §0). 인계서 이벤트는 outbox 의 공개 타입으로 받는다. */
+    @ArchTest
+    static final ArchRule trackingUsesDispatchOnlyThroughPort =
+            classes().that().resideInAPackage(ROOT + ".tracking..")
+                    .should().onlyDependOnClassesThat(DescribedPredicate.describe(
+                            "are outside manifest and dispatch, or are TrackingDispatchPort and its value types",
+                            c -> !Set.of("manifest", "dispatch").contains(module(c)) || c.getName().startsWith(ROOT + ".dispatch.TrackingDispatchPort")
+                                    || Set.of(ROOT + ".manifest.ManifestStatus", ROOT + ".dispatch.DispatchStatus").contains(c.getName())));
 
     /** 불일치 판정은 순수 Java 다: Spring · DB 없이 경계값을 검사하고, 저장된 숫자만으로 다시 계산할 수 있다. */
     @ArchTest

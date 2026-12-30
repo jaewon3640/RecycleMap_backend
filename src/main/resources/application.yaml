@@ -4,6 +4,32 @@ jwt:
   refresh-exp-days: 14
 
 spring:
+  # Kafka (위치추적 · 인계서 이벤트). 브로커: docker compose up -d kafka
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    admin:
+      auto-create: false   # 브로커가 없으면 기동이 30초 넘게 멈춘다 → TrackingSchedules 가 뜬 뒤에 만든다
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true     # 전송 재시도로 같은 메시지가 토픽에 두 번 들어가지 않게
+        max.block.ms: 3000           # 브로커가 없으면 3초 안에 포기하고 503 (기본 60초)
+        request.timeout.ms: 2000
+        delivery.timeout.ms: 3000    # 재시도까지 합친 한도 (기본 2분)
+        linger.ms: 5
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      properties:
+        metadata.max.age.ms: 10000       # 토픽이 소비자보다 늦게 만들어져도 10초 안에 알아챈다 (기본 5분)
+        reconnect.backoff.max.ms: 5000
+
+  # @Scheduled: outbox 릴레이(1초마다)가 정리 잡이나 토픽 만들기에 막히지 않게 스레드를 나눈다 (기본 1)
+  task:
+    scheduling:
+      pool:
+        size: 3
+
   data:
     redis:
       host: localhost
@@ -60,8 +86,13 @@ mqtt:
   username: ${MQTT_USERNAME:}
   password: ${MQTT_PASSWORD:}
 
-# ───────────────── 계근 대사 · SPC 관리도 (docs/w6-api-contract.md §1) ─────────────────
+# ───────────────── 계근 대사 · SPC 관리도 (docs/w6-api-contract.md §1), 위치추적 (docs/w7-api-contract.md §1) ─────────────────
 recycle:
+  tracking:
+    enabled: ${TRACKING_ENABLED:true}   # false 면 tracking API 는 503, Kafka 에 연결하지 않고 outbox 에도 쓰지 않는다 (운영 기본값)
+    retention-days: 7                   # 위치 원본을 며칠 두나. 지난 날은 route_summary 만 남긴다
+    stale-seconds: 30
+    max-batch: 100
   discrepancy:
     tolerance: 0.10   # 고정 허용오차: |오차율| 이 이보다 크면 불일치
   spc:

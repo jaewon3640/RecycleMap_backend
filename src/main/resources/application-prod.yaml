@@ -19,6 +19,11 @@ spring:
         # [N+1 After] 측정의 After 단계에서 아래 주석 해제 후 재배포
         # default_batch_fetch_size: 100
 
+# 위치추적: 운영에는 아직 Kafka 가 없다 (implementation-plan §13: 로컬 측정 뒤 결정)
+recycle:
+  tracking:
+    enabled: ${TRACKING_ENABLED:false}
+
 # 운영 로깅 (측정 시에만 org.hibernate.SQL: debug / bind: trace 로 임시 변경)
 logging:
   level:

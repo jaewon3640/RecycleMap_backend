@@ -45,6 +45,9 @@ dependencies {
 	implementation 'org.springframework.integration:spring-integration-mqtt'
 	implementation 'org.eclipse.paho:org.eclipse.paho.client.mqttv3:1.2.5'
 
+	// 차량 위치 스트림 · 인계서 이벤트 (tracking · outbox 모듈). recycle.tracking.enabled=false 면 브로커에 연결하지 않는다
+	implementation 'org.springframework.kafka:spring-kafka'
+
 	implementation 'io.jsonwebtoken:jjwt-api:0.12.5'
 	compileOnly 'org.projectlombok:lombok'
 	runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.5'
@@ -59,7 +62,7 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform {
-		excludeTags 'benchmark', 'concurrency', 'settlement-experiment', 'mqtt-experiment', 'discrepancy-experiment'   // 벤치마크 · 실험은 ./gradlew benchmark · concurrency · settlementExperiment · mqttExperiment · discrepancyExperiment 로만 (전체 테스트를 느리게 하지 않는다)
+		excludeTags 'benchmark', 'concurrency', 'settlement-experiment', 'mqtt-experiment', 'discrepancy-experiment', 'kafka', 'tracking-experiment'   // 벤치마크 · 실험은 ./gradlew benchmark · concurrency · settlementExperiment · mqttExperiment · discrepancyExperiment · trackingExperiment, 실제 Kafka 테스트는 kafkaTest 로만 (전체 테스트를 느리게 하지 않는다)
 	}
 }
 
@@ -144,6 +147,38 @@ tasks.register('discrepancyExperiment', Test) {
 	if (!System.getenv('SPRING_DATASOURCE_URL')) {
 		environment 'SPRING_DATASOURCE_URL', 'jdbc:mysql://localhost:3306/recycle_exp_w6?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&createDatabaseIfNotExist=true&rewriteBatchedStatements=true'
 	}
+	outputs.upToDateWhen { false }
+	testLogging {
+		showStandardStreams = true
+	}
+}
+
+// 실제 Kafka 로 토픽 생성 → 수집 → 소비 → DLT, outbox → 관제 상태까지 확인한다. 준비: docker compose up -d kafka
+tasks.register('kafkaTest', Test) {
+	description = '실제 브로커(localhost:9092)로 위치 · 인계서 이벤트 흐름을 처음부터 끝까지 확인한다.'
+	group = 'verification'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	useJUnitPlatform {
+		includeTags 'kafka'
+	}
+	outputs.upToDateWhen { false }
+}
+
+// W7 위치추적 실험 (docs/w7-tracking-experiments.md): 실제 Kafka + 앱 프로세스 + 파이썬 GPS 시뮬레이터. 결과: build/tracking/*.md
+//   준비: docker compose up -d kafka (브로커 중단 실험이 이 컨테이너를 멈췄다 켠다), 파이썬 3 (다른 파이썬이면 GPS_SIM_PYTHON 에 경로)
+tasks.register('trackingExperiment', Test) {
+	description = '차량 10 · 50 · 100대 수집, 디스크, Kafka 경유 vs 직접 INSERT, 중복 · 순서 역전, 브로커 중단, 앱 강제 종료, outbox, 정리 잡을 잰다.'
+	group = 'verification'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	useJUnitPlatform {
+		includeTags 'tracking-experiment'
+	}
+	if (!System.getenv('SPRING_DATASOURCE_URL')) {
+		environment 'SPRING_DATASOURCE_URL', 'jdbc:mysql://localhost:3306/recycle_exp_w7?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&createDatabaseIfNotExist=true&rewriteBatchedStatements=true'
+	}
+	systemProperty 'app.classpath', sourceSets.main.runtimeClasspath.asPath   // 강제 종료할 앱은 운영과 같은 클래스패스로 따로 띄운다
 	outputs.upToDateWhen { false }
 	testLogging {
 		showStandardStreams = true

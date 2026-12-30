@@ -29,9 +29,14 @@ public class RedisConfig {
     @Value("${spring.data.redis.port}")
     private int redisPort;
 
+    /** 기본 0. 여러 테스트 묶음을 동시에 돌릴 때 묶음마다 다른 번호를 써서 키가 섞이지 않게 한다. */
+    @Value("${spring.data.redis.database:0}")
+    private int redisDatabase;
+
     @Bean
     public RedisConnectionFactory redisConnectionFactory() {
         RedisStandaloneConfiguration config = new RedisStandaloneConfiguration(redisHost, redisPort);
+        config.setDatabase(redisDatabase);
         return new LettuceConnectionFactory(config);
     }
 
