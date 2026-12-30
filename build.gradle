@@ -59,7 +59,7 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform {
-		excludeTags 'benchmark', 'concurrency', 'settlement-experiment', 'mqtt-experiment'   // 벤치마크 · 실험은 ./gradlew benchmark · concurrency · settlementExperiment · mqttExperiment 로만 (전체 테스트를 느리게 하지 않는다)
+		excludeTags 'benchmark', 'concurrency', 'settlement-experiment', 'mqtt-experiment', 'discrepancy-experiment'   // 벤치마크 · 실험은 ./gradlew benchmark · concurrency · settlementExperiment · mqttExperiment · discrepancyExperiment 로만 (전체 테스트를 느리게 하지 않는다)
 	}
 }
 
@@ -126,6 +126,24 @@ tasks.register('mqttExperiment', Test) {
 		environment 'SPRING_DATASOURCE_URL', 'jdbc:mysql://localhost:3306/recycle_exp_mqtt?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&createDatabaseIfNotExist=true&rewriteBatchedStatements=true'
 	}
 	systemProperty 'app.classpath', sourceSets.main.runtimeClasspath.asPath   // 강제 종료할 앱은 운영과 같은 클래스패스로 따로 띄운다
+	outputs.upToDateWhen { false }
+	testLogging {
+		showStandardStreams = true
+	}
+}
+
+// W6 계근 대사 실험 (docs/w6-discrepancy-experiments.md): 고정 10% vs I-MR 감지율, 편향 감지, 잡 재실행 · 재시작, 클레임 → 원장. 결과: build/discrepancy/*.md
+tasks.register('discrepancyExperiment', Test) {
+	description = '라벨을 붙인 합성 계근으로 고정 허용오차와 I-MR 관리도의 재현율 · 정밀도를 비교하고, 대사 잡 재실행 · 재시작 · 클레임 전체 흐름을 확인한다 (약 1분).'
+	group = 'verification'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	useJUnitPlatform {
+		includeTags 'discrepancy-experiment'
+	}
+	if (!System.getenv('SPRING_DATASOURCE_URL')) {
+		environment 'SPRING_DATASOURCE_URL', 'jdbc:mysql://localhost:3306/recycle_exp_w6?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&createDatabaseIfNotExist=true&rewriteBatchedStatements=true'
+	}
 	outputs.upToDateWhen { false }
 	testLogging {
 		showStandardStreams = true

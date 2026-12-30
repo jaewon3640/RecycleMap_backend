@@ -45,6 +45,9 @@ public class LedgerRepository {
     public record CompanyManifest(long companyId, long manifestId) {
     }
 
+    public record Charge(long manifestId, long amount, YearMonth period) {
+    }
+
     public record SettledCount(int manifests, int rows) {
     }
 
@@ -90,6 +93,14 @@ public class LedgerRepository {
         return new HashSet<>(jdbc.queryForList(
                 "SELECT DISTINCT manifest_id FROM settlement_ledger WHERE manifest_id IN (:ids)",
                 new MapSqlParameterSource("ids", manifestIds), Long.class));
+    }
+
+    /** 인계서의 배출 회사 청구(CHARGE) 행. 정산되지 않은 인계서는 결과에 없다. */
+    public List<Charge> findCharges(Collection<Long> manifestIds) {
+        if (manifestIds.isEmpty()) return List.of();
+        return jdbc.query("SELECT manifest_id, amount, period FROM settlement_ledger WHERE manifest_id IN (:ids) AND type = 'CHARGE'",
+                new MapSqlParameterSource("ids", manifestIds),
+                (rs, n) -> new Charge(rs.getLong(1), rs.getLong(2), YearMonth.parse(rs.getString(3))));
     }
 
     /** 그 달에 정산된 인계서 수와 잡이 쓴 원장 행 수 (지급 · 입금 · 조정은 manifest_id 가 없어 빠진다). */

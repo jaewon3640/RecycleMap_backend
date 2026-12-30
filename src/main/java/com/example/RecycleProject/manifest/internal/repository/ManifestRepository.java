@@ -2,6 +2,7 @@ package com.example.RecycleProject.manifest.internal.repository;
 
 import com.example.RecycleProject.manifest.ManifestStatus;
 import com.example.RecycleProject.manifest.ProcessedManifest;
+import com.example.RecycleProject.manifest.WeighedManifest;
 import com.example.RecycleProject.manifest.internal.domain.Manifest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -62,4 +63,46 @@ public interface ManifestRepository extends JpaRepository<Manifest, Long> {
             order by m.id asc""")
     List<ProcessedManifest> findProcessedBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
                                                  @Param("afterId") long afterId, Pageable pageable);
+
+    /** 위와 같은 정보를 인계서 id 로 찾는다. PROCESSED 가 아닌 id 는 결과에 없다. */
+    @Query("""
+            select new com.example.RecycleProject.manifest.ProcessedManifest(
+                m.id, m.emitterId, m.transporterId, m.processorId, m.wasteTypeId, w.netKg, h.at)
+            from Manifest m
+            join ManifestHistory h on h.manifestId = m.id and h.toStatus = com.example.RecycleProject.manifest.ManifestStatus.PROCESSED
+                 and h.kind = com.example.RecycleProject.manifest.internal.domain.HistoryKind.TRANSITION
+            join Weighing w on w.manifestId = m.id
+            where m.id in :ids""")
+    List<ProcessedManifest> findProcessedByIds(@Param("ids") Collection<Long> ids);
+
+    /** 계근 대사 대상 (w6 §0): 계근이 [from, to) 에 있고 RECEIVED · PROCESSED, 신고량 > 0. id 오름차순. */
+    @Query("""
+            select new com.example.RecycleProject.manifest.WeighedManifest(m.id, m.emitterId, m.declaredKg, w.netKg, w.weighedAt)
+            from Manifest m join Weighing w on w.manifestId = m.id
+            where m.status in (com.example.RecycleProject.manifest.ManifestStatus.RECEIVED,
+                               com.example.RecycleProject.manifest.ManifestStatus.PROCESSED)
+              and m.declaredKg > 0 and w.weighedAt >= :from and w.weighedAt < :to and m.id > :afterId
+            order by m.id asc""")
+    List<WeighedManifest> findWeighedBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to,
+                                             @Param("afterId") long afterId, Pageable pageable);
+
+    /** 배출 회사들의 대사 대상 전체 이력: 계근 시각 오름차순, 같은 시각이면 id 순. */
+    @Query("""
+            select new com.example.RecycleProject.manifest.WeighedManifest(m.id, m.emitterId, m.declaredKg, w.netKg, w.weighedAt)
+            from Manifest m join Weighing w on w.manifestId = m.id
+            where m.emitterId in :emitterIds
+              and m.status in (com.example.RecycleProject.manifest.ManifestStatus.RECEIVED,
+                               com.example.RecycleProject.manifest.ManifestStatus.PROCESSED)
+              and m.declaredKg > 0
+            order by w.weighedAt asc, m.id asc""")
+    List<WeighedManifest> findWeighedByEmitters(@Param("emitterIds") Collection<Long> emitterIds);
+
+    /** 배출 회사별 대사 대상 건수: [회사 id, 건수]. */
+    @Query("""
+            select m.emitterId, count(m) from Manifest m join Weighing w on w.manifestId = m.id
+            where m.status in (com.example.RecycleProject.manifest.ManifestStatus.RECEIVED,
+                               com.example.RecycleProject.manifest.ManifestStatus.PROCESSED)
+              and m.declaredKg > 0 and w.weighedAt >= :from and w.weighedAt < :to
+            group by m.emitterId""")
+    List<Object[]> countWeighedByEmitter(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

@@ -18,6 +18,9 @@ public interface ManifestSettlementPort {
      */
     List<ProcessedManifest> findProcessed(LocalDateTime from, LocalDateTime to, long afterId, int limit);
 
+    /** id 로 찾는다 (이미 정산한 인계서의 단가를 되찾을 때). PROCESSED 가 아닌 id 는 결과에 없다. */
+    List<ProcessedManifest> findProcessed(Collection<Long> manifestIds);
+
     /** 인계서 id → 계근 순중량(kg). 계근이 없는 id 는 결과에 없다. */
     Map<Long, BigDecimal> findNetKg(Collection<Long> manifestIds);
 }

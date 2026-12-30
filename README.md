@@ -119,10 +119,7 @@ redisTemplate.delete("refresh:" + resolvedUserId);
 | Region | 지역 정보 |
 | TrashDetail | 재활용 품목별 배출 요령 |
 | DisposalSchedule | 지역별 배출 일정 |
-| Board / BoardReply | 사용자 Q&A 게시판 |
-| Feedback / FeedbackReply | 관리자 문의 피드백 |
 
-- **역할 분리**: 일반 사용자(게시판 CRUD) vs 관리자(답변, 피드백 관리)
 - 연관관계 편의 메서드 및 `@PrePersist` / `@PreUpdate`로 감사 필드 자동 처리
 
 ### 4-5. 컨테이너화 & 보안
@@ -150,6 +147,8 @@ redisTemplate.delete("refresh:" + resolvedUserId);
 
 ## 5. 성능 최적화 — 측정 기반 Deep 분석
 
+> 시민용 게시판(Board) · 피드백은 피벗(B2B) 뒤 W6 에서 코드와 테이블을 모두 제거했다(Flyway V7). 아래는 제거 전에 측정한 기록이고, 코드는 `v1-recyclemap-guide` 태그에 있다.
+>
 > 게시판(Board) 조회 경로를 대상으로 **문제 → 측정 → 원인 → 해결 → 검증** 흐름을 따라 4가지 최적화를 적용했다.
 > 모든 측정은 로컬이 아니라 **AWS EC2 프로덕션 컨테이너**에서, 충분한 데이터 규모(board 10,030건)로 수행해 옵티마이저가 실제로 인덱스를 선택하는 조건을 만들었다.
 > *(데이터가 적으면(수 건) 옵티마이저가 인덱스를 무시(`type: ALL`)하고 풀스캔을 택하므로 EXPLAIN 자체가 무의미하다 — 이 점을 먼저 확인하고 대량 데이터로 측정했다.)*

@@ -10,7 +10,6 @@ import com.example.RecycleProject.region.RegionNotFoundException;
 import com.example.RecycleProject.region.RegionQueryPort;
 import com.example.RecycleProject.region.RegionView;
 import com.example.RecycleProject.catalog.TrashDetailNotFoundException;
-import com.example.RecycleProject.catalog.TrashDetailQueryPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
@@ -29,7 +28,7 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
-public class TrashDetailService implements TrashDetailQueryPort {
+public class TrashDetailService {
 
     private final TrashDetailRepository trashDetailRepository;
     private final RegionQueryPort regionQueryPort;
@@ -88,10 +87,5 @@ public class TrashDetailService implements TrashDetailQueryPort {
                 .toList();
 
         return new CacheList<>(list);
-    }
-
-    @Override
-    public boolean existsTrashDetail(Long trashDetailId) {
-        return trashDetailRepository.findById(trashDetailId).isPresent();
     }
 }

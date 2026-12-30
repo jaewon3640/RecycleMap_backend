@@ -19,6 +19,7 @@ import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.nio.charset.StandardCharsets;
@@ -121,7 +122,8 @@ public class MoneyService {
             try {
                 return tx.execute(s -> writeOnce(key, hash, status, entries));
             } catch (DuplicateKeyException | PessimisticLockingFailureException e) { // 같은 키 동시 요청 · 교착: 롤백됐으니 처음부터 다시
-                if (attempt == MAX_ATTEMPTS) throw e;
+                // 다른 모듈의 트랜잭션에 합류했으면(클레임 수락) 그 전체가 이미 롤백 대상이라 여기서 다시 하지 않는다
+                if (attempt == MAX_ATTEMPTS || TransactionSynchronizationManager.isActualTransactionActive()) throw e;
             }
         }
     }

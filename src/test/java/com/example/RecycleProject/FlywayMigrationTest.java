@@ -53,6 +53,15 @@ class FlywayMigrationTest {
     }
 
     @Test
+    @DisplayName("V7: 게시판 · 피드백 테이블 6개가 없어지고, 대사 · 클레임 테이블 4개가 생긴다")
+    void v7DropsCitizenTables() {
+        String count = "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name IN ";
+        assertThat(jdbc.queryForObject(count + "('board', 'board_reply', 'feedback', 'feedback_reply', 'feedback_seq', 'feedback_reply_seq')",
+                Integer.class)).isZero();
+        assertThat(jdbc.queryForObject(count + "('weighing_discrepancy', 'discrepancy_run', 'spc_baseline', 'claim')", Integer.class)).isEqualTo(4);
+    }
+
+    @Test
     @DisplayName("기준 데이터: 지역 9곳 × 카테고리 8개의 배출일정·배출정보가 들어 있다")
     void referenceDataLoaded() {
         assertThat(countSeedRegions()).isEqualTo(SEED_REGIONS);

@@ -16,7 +16,7 @@ spring:
 
   # 스키마·데이터는 Flyway 가 관리한다 (재시작해도 데이터 유지 — 예전 seed_data.sql TRUNCATE 방식 폐기)
   #   db/migration : V__ 스키마 + R__reference_data(지역·배출일정·배출정보, 멱등 upsert) — 모든 환경
-  #   db/demo      : R__zz_local_demo_data(데모 사용자·게시글·피드백, 멱등) — 로컬 전용
+  #   db/demo      : R__zz_local_demo_data(데모 사용자, 멱등) — 로컬 전용
   flyway:
     enabled: true
     baseline-on-migrate: true   # flyway_schema_history 없는 기존 DB → version 1 로 baseline (V1 은 실행 안 함)
@@ -42,10 +42,6 @@ spring:
     properties:
       hibernate:
         format_sql: true
-        # [N+1 After] 아래 한 줄 주석 해제 후 앱 재시작 → User 조회가 IN절 1쿼리로 합쳐짐
-        #   Before(주석 상태): board 1쿼리 + user N쿼리   (N+1)
-        #   After (해제 상태): board 1쿼리 + user IN쿼리 1개  (총 2쿼리)
-        # default_batch_fetch_size: 100
     open-in-view: false
 
 logging:
@@ -63,6 +59,14 @@ mqtt:
   client-id: ${MQTT_CLIENT_ID:recycle-app-scale}   # 고정: 바꾸면 브로커가 보관하던 메시지를 받지 못한다
   username: ${MQTT_USERNAME:}
   password: ${MQTT_PASSWORD:}
+
+# ───────────────── 계근 대사 · SPC 관리도 (docs/w6-api-contract.md §1) ─────────────────
+recycle:
+  discrepancy:
+    tolerance: 0.10   # 고정 허용오차: |오차율| 이 이보다 크면 불일치
+  spc:
+    baseline-n: 20    # 배출자마다 처음 몇 건으로 관리한계를 정하나 (모자라면 SPC 판정 안 함)
+    run-length: 8     # 중심선의 같은 쪽으로 연속 몇 점이면 불일치인가
 
 # ───────────────── 모니터링 (Prometheus + Grafana) ─────────────────
 management:

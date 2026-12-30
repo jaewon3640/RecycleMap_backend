@@ -49,7 +49,6 @@ class LogAspectTest extends BaseTest {
     @CsvSource({
             "/api/regions,                     RegionController.getRegions,          RegionService.findAll,                       Repository.findAll",
             "/api/schedules/disposalOne?regionId=1&category=PLASTIC, DisposalScheduleController.getOne, DisposalScheduleService.getDisposalSchedule, DisposalScheduleRepository.findByRegion",
-            "/api/board,                       BoardController.getAll,               BoardService.findAll,                        BoardRepository.findAllByOrderByCreatedAtDesc",
     })
     void logsEveryLayer(String url, String controller, String service, String repository) throws Exception {
         mockMvc.perform(get(url)).andExpect(status().isOk());
@@ -58,14 +57,12 @@ class LogAspectTest extends BaseTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @DisplayName("인증이 필요한 auth · feedback 모듈도 로그에 남는다")
+    @DisplayName("인증이 필요한 auth 모듈도 로그에 남는다")
     @CsvSource({
             "/api/auth/me,         user1@test.com,    LoginController.me,                     UserService.findOne,             Repository.findById",
-            "/api/feedbacks/admin, admin@recycle.com, FeedbackController.findAdminFeedback,   FeedbackService.findAllFeedback, FeedbackRepository.findAllByOrderByCreatedAtDesc",
     })
     void logsEveryLayerAuthenticated(String url, String email, String controller, String service, String repository) throws Exception {
         // 로그인 API 대신 토큰을 직접 만든다 (로컬 Redis 의 refresh:{userId} 를 건드리지 않기 위해)
-        // /api/feedbacks/admin 은 관리자 전용이라 db/demo 관리자로 부른다
         User user = userRepository.findByEmail(email).orElseThrow(); // db/demo 사용자
         String token = jwtTokenProvider.createAccessToken(user.getId(), user.getRole());
         appender.list.clear();

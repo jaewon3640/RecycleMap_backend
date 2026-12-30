@@ -32,6 +32,11 @@ class ManifestSettlementAdapter implements ManifestSettlementPort {
     }
 
     @Override
+    public List<ProcessedManifest> findProcessed(Collection<Long> manifestIds) {
+        return manifestIds.isEmpty() ? List.of() : manifestRepository.findProcessedByIds(manifestIds);
+    }
+
+    @Override
     public Map<Long, BigDecimal> findNetKg(Collection<Long> manifestIds) {
         if (manifestIds.isEmpty()) return Map.of();
         return weighingRepository.findByManifestIdIn(manifestIds).stream()

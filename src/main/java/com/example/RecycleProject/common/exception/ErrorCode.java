@@ -29,10 +29,7 @@ public enum ErrorCode {
 
     // 404
     RESOURCE_NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 리소스를 찾을 수 없습니다."),
-    BOARD_NOT_FOUND(HttpStatus.NOT_FOUND, "게시물을 찾을 수 없습니다."),
-    FEEDBACK_NOT_FOUND(HttpStatus.NOT_FOUND, "피드백을 찾을 수 없습니다."),
     REGION_NOT_FOUND(HttpStatus.NOT_FOUND, "해당 지역 정보를 찾을 수 없습니다."),
-    REPLY_NOT_FOUND(HttpStatus.NOT_FOUND, "답변을 찾을 수 없습니다."),
     TRASH_DETAIL_NOT_FOUND(HttpStatus.NOT_FOUND, "배출 정보를 찾을 수 없습니다."),
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."),
     SCHEDULE_NOT_FOUND(HttpStatus.NOT_FOUND, "배출 일정을 찾을 수 없습니다."),
@@ -40,6 +37,8 @@ public enum ErrorCode {
     DISPATCH_NOT_FOUND(HttpStatus.NOT_FOUND, "배차를 찾을 수 없습니다."),
     VEHICLE_NOT_FOUND(HttpStatus.NOT_FOUND, "차량을 찾을 수 없습니다."),
     PENDING_READING_NOT_FOUND(HttpStatus.NOT_FOUND, "보류된 계근을 찾을 수 없습니다."),
+    DISCREPANCY_NOT_FOUND(HttpStatus.NOT_FOUND, "계근 불일치를 찾을 수 없습니다."),
+    CLAIM_NOT_FOUND(HttpStatus.NOT_FOUND, "클레임을 찾을 수 없습니다."),
 
     // 405
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 HTTP 메서드입니다."),
@@ -60,6 +59,11 @@ public enum ErrorCode {
     DUPLICATE_PRICE(HttpStatus.CONFLICT, "같은 폐기물 종류 · 역할 · 적용일의 단가가 이미 있습니다."),
     IDEMPOTENCY_KEY_REUSED(HttpStatus.CONFLICT, "같은 Idempotency-Key 로 다른 요청이 이미 처리되었습니다."),
     OVERPAYMENT(HttpStatus.CONFLICT, "잔액보다 많은 금액입니다."),
+    DISCREPANCY_RUNNING(HttpStatus.CONFLICT, "같은 기간의 계근 대사가 이미 실행 중입니다."),
+    CLAIM_EXISTS(HttpStatus.CONFLICT, "이 인계서에는 처리 중인 클레임이 이미 있습니다."),
+    INVALID_CLAIM_STATUS(HttpStatus.CONFLICT, "이미 처리된 클레임입니다."),
+    INVALID_DISCREPANCY_STATUS(HttpStatus.CONFLICT, "열려 있는 불일치가 아닙니다."),
+    NOT_SETTLED(HttpStatus.CONFLICT, "아직 정산되지 않은 인계서입니다. 월 정산을 먼저 실행해주세요."),
 
     // 500
     SERVER_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 내부 오류가 발생했습니다.");
