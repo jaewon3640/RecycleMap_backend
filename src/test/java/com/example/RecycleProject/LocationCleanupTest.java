@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -104,6 +105,30 @@ class LocationCleanupTest extends TrackingTestBase {
         assertThat(partitions.list()).last().extracting(Partition::until).isEqualTo(today.plusDays(6));
         insert(A, today.plusDays(5), 3);
         assertThat(locations.findTrack(A, today.plusDays(5))).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("outbox: 발행한 지 7일이 지난 행만 지운다 (1,000건 넘게도 한 번에). 미발행 행은 오래돼도 남고, 두 번 돌려도 같다")
+    void deletesOnlyOldPublishedOutbox() {
+        LocalDateTime cutoff = today.minusDays(7).atStartOfDay();
+        try {
+            for (int i = 0; i < 1_001; i++) outbox(1, cutoff.minusDays(3), cutoff.minusDays(2));
+            outbox(2, cutoff.minusDays(3), cutoff.minusNanos(1_000)); // 경계 바로 앞
+            outbox(3, cutoff.minusDays(3), cutoff);                   // 만든 지는 오래됐지만 발행은 7일 안
+            outbox(4, cutoff.minusDays(90), null);                    // 오래된 미발행
+            outbox(5, today.atStartOfDay(), today.atStartOfDay());
+            for (int run = 0; run < 2; run++) {
+                cleanup.run(today);
+                assertThat(jdbc.queryForList("SELECT aggregate_id FROM outbox ORDER BY aggregate_id", Long.class)).containsExactly(3L, 4L, 5L);
+            }
+        } finally {
+            jdbc.update("DELETE FROM outbox");
+        }
+    }
+
+    private void outbox(long aggregateId, LocalDateTime createdAt, LocalDateTime publishedAt) {
+        jdbc.update("INSERT INTO outbox (aggregate_type, aggregate_id, event_type, payload, created_at, published_at) VALUES ('MANIFEST', ?, 'X', '{}', ?, ?)",
+                aggregateId, createdAt, publishedAt);
     }
 
     private void insert(long vehicleId, LocalDate day, int count) {

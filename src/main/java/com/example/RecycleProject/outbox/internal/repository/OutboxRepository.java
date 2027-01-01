@@ -39,4 +39,10 @@ public class OutboxRepository {
         if (ids.isEmpty()) return;
         jdbc.update("UPDATE outbox SET published_at = :at WHERE id IN (:ids)", new MapSqlParameterSource("at", at).addValue("ids", ids));
     }
+
+    /** 미발행 행은 published_at 이 NULL 이라 비교가 참이 되지 않는다. */
+    public int deletePublishedBefore(LocalDateTime before, int limit) {
+        return jdbc.update("DELETE FROM outbox WHERE published_at < :before ORDER BY published_at, id LIMIT :limit",
+                new MapSqlParameterSource("before", before).addValue("limit", limit));
+    }
 }

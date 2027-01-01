@@ -6,6 +6,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,5 +38,15 @@ class OutboxWriter implements OutboxPort {
         } catch (JsonProcessingException e) {
             throw new IllegalArgumentException("outbox payload 를 JSON 으로 바꾸지 못했습니다: " + eventType, e);
         }
+    }
+
+    /**
+     * READ_COMMITTED: idx_outbox_unpublished(published_at, id) 에서 지울 행의 바로 앞은 미발행(NULL) 행들의 끝, 곧 새 행이 들어갈 자리다.
+     * REPEATABLE_READ 로 지우면 그 틈까지 잠가 그동안 인계서 전이가 멈춘다 (OutboxRelay 와 같은 이유).
+     */
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED)
+    public int deletePublishedBefore(LocalDateTime before, int limit) {
+        return repository.deletePublishedBefore(before, limit);
     }
 }

@@ -1,5 +1,6 @@
 package com.example.RecycleProject.tracking.internal.service;
 
+import com.example.RecycleProject.outbox.OutboxPort;
 import com.example.RecycleProject.tracking.internal.config.TrackingSettings;
 import com.example.RecycleProject.tracking.internal.domain.RouteSummary;
 import com.example.RecycleProject.tracking.internal.domain.Tracks;
@@ -28,13 +29,16 @@ import java.util.ArrayDeque;
 import java.util.Queue;
 
 /**
- * 위치 이력 정리 잡 (계약 §3): ① 앞으로 쓸 파티션 만들기 → ② 보존 기간이 지난 날 요약 → ③ 그 파티션 DROP.
+ * 정리 잡 (계약 §3, §3d-1): ① 앞으로 쓸 파티션 만들기 → ② 보존 기간이 지난 날 요약 → ③ 그 파티션 DROP → ④ 발행한 지 7일 지난 outbox 행 삭제.
  * 단계마다 "이미 된 것은 건너뛴다" 라서 두 번 돌리거나 도중에 죽었다 다시 돌려도 결과가 같다.
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class LocationCleanupService {
+
+    static final int OUTBOX_KEEP_DAYS = 7;
+    private static final int OUTBOX_DELETE_BATCH = 1_000; // 나눠 지워 잠금과 트랜잭션을 짧게 한다
 
     private final JobRepository jobRepository;
     private final PlatformTransactionManager transactionManager;
@@ -43,6 +47,7 @@ public class LocationCleanupService {
     private final LocationRepository locationRepository;
     private final RouteSummaryRepository summaryRepository;
     private final TrackingSettings settings;
+    private final OutboxPort outbox;
 
     public void run() {
         run(Tracks.today());
@@ -59,6 +64,11 @@ public class LocationCleanupService {
                 .next(step("dropPartitions", (contribution, context) -> {
                     log.info("[Tracking] 지운 파티션: {}", partitions.dropBefore(keepFrom));
                     return RepeatStatus.FINISHED;
+                }))
+                .next(step("deletePublishedOutbox", (contribution, context) -> { // 자정 기준이라 같은 날 몇 번을 돌려도 결과가 같다
+                    int deleted = outbox.deletePublishedBefore(today.minusDays(OUTBOX_KEEP_DAYS).atStartOfDay(), OUTBOX_DELETE_BATCH);
+                    contribution.incrementWriteCount(deleted);
+                    return RepeatStatus.continueIf(deleted == OUTBOX_DELETE_BATCH);
                 }))
                 .build();
         JobExecution execution;

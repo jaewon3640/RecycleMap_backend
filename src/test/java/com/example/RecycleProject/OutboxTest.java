@@ -12,6 +12,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -116,6 +118,21 @@ class OutboxTest extends TrackingTestBase {
 
         broker.complete(null);
         assertThat(first).succeedsWithin(5, TimeUnit.SECONDS).isEqualTo(50);
+    }
+
+    @Test
+    @DisplayName("발행한 행을 지우는 동안에도 새 전이의 INSERT 가 막히지 않는다")
+    void cleanupDoesNotBlockWriters() throws Exception {
+        append(3);
+        jdbc.update("UPDATE outbox SET published_at = '2020-01-01' WHERE aggregate_id < 2");
+        // 실제 메서드에 붙은 트랜잭션 설정을 그대로 읽어, 지운 뒤 커밋하지 않은 채로 확인한다
+        var attribute = new org.springframework.transaction.annotation.AnnotationTransactionAttributeSource()
+                .getTransactionAttribute(OutboxPort.class.getMethod("deletePublishedBefore", LocalDateTime.class, int.class), AopUtils.getTargetClass(outbox));
+        new TransactionTemplate(transactionManager, attribute).executeWithoutResult(tx -> {
+            assertThat(repository.deletePublishedBefore(LocalDateTime.of(2021, 1, 1, 0, 0), 10)).isEqualTo(2);
+            assertThat(CompletableFuture.runAsync(() -> append(1))).succeedsWithin(3, TimeUnit.SECONDS);
+        });
+        assertThat(f.count("outbox", "1 = 1")).isEqualTo(2);
     }
 
     @Test
