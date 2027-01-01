@@ -13,6 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 
@@ -230,7 +231,7 @@ class ScaleReadingTest extends BaseTest {
         assertThat(receive("b", 11000, 10000)).isEqualTo(ReadingResult.LATE_IGNORED);
         assertThat(f.count("manifest_history", "manifest_id = ? AND to_status = 'PROCESSED'", m)).isEqualTo(2);
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Seoul"));
         assertThat(settlementPort.findProcessed(today.minusDays(1).atStartOfDay(), today.plusDays(2).atStartOfDay(), m - 1, 10))
                 .filteredOn(p -> p.id().equals(m)).hasSize(1);
     }

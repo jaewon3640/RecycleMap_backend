@@ -68,6 +68,9 @@ spring:
     properties:
       hibernate:
         format_sql: true
+        # LocalDateTime 을 Timestamp 로 바꾸지 않고 그대로 저장한다: 빼면 JVM 시간대가 DB 접속(Asia/Seoul)과 다를 때 그 차이만큼 밀린다
+        type:
+          java_time_use_direct_jdbc: true
     open-in-view: false
 
 logging:

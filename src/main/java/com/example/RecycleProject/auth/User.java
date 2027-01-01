@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Entity
 @Table(
@@ -19,6 +20,8 @@ import java.time.LocalDateTime;
 @Setter //대신에 초기화 메서드를 설정하는것이 유리할듯 하다.
 @NoArgsConstructor
 public class User {
+    private static final ZoneId ZONE = ZoneId.of("Asia/Seoul"); // 시각은 JVM 시간대와 상관없이 한국 시각으로 남긴다
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "user_id")
@@ -60,13 +63,13 @@ public class User {
 
     @PrePersist
     public void prePersist() {
-        this.createdAt = LocalDateTime.now();
+        this.createdAt = LocalDateTime.now(ZONE);
         this.updatedAt = this.createdAt;
     }
 
     @PreUpdate
     public void preUpdate() {
-        this.updatedAt = LocalDateTime.now();
+        this.updatedAt = LocalDateTime.now(ZONE);
     }
 
 

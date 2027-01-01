@@ -47,6 +47,8 @@ spring:
     properties:
       hibernate:
         format_sql: false
+        type:
+          java_time_use_direct_jdbc: true   # main 과 같게 (이 파일이 main 의 application.yaml 을 가린다)
     open-in-view: false
 
 recycle:
