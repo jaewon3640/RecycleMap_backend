@@ -3,6 +3,7 @@ package com.example.RecycleProject;
 import com.example.RecycleProject.auth.Role;
 import com.example.RecycleProject.auth.internal.jwt.JwtTokenProvider;
 import com.jayway.jsonpath.JsonPath;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.kafka.clients.admin.AdminClient;
 import org.apache.kafka.clients.consumer.KafkaConsumer;
 import org.apache.kafka.common.TopicPartition;
@@ -60,6 +61,7 @@ class KafkaPipelineTest {
     @Autowired StringRedisTemplate redis;
     @Autowired JwtTokenProvider jwt;
     @Autowired KafkaTemplate<String, String> kafka;
+    @Autowired MeterRegistry metrics;
     private ScaleFixture f;
     private long adminId;
 
@@ -114,6 +116,8 @@ class KafkaPipelineTest {
             consumer.seekToBeginning(List.of(dlt));
             assertThat(consumer.poll(Duration.ofSeconds(10))).extracting(r -> r.value()).contains("{깨짐");
         }
+        assertThat(metrics.get("tracking.dlt.count").tag("topic", PREFIX + "vehicle.location").counter().count()).isEqualTo(1);
+        assertThat(metrics.get("tracking.dlt.count").tag("topic", PREFIX + "manifest.events").counter().count()).isZero();
     }
 
     @Test
