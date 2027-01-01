@@ -142,6 +142,7 @@ redisTemplate.delete("refresh:" + resolvedUserId);
 
 - 운영(EC2): `.env.example` 을 복사해 `.env` 를 만들고 실제 값으로 채웁니다 (`GRAFANA_PASSWORD` 포함).
 - 테스트: `src/test/resources/application.yaml` 에 테스트 전용 키가 있어 `JWT_SECRET` 없이 `./gradlew test` 가 동작합니다. DB 계정은 `SPRING_DATASOURCE_*` 로 덮어쓸 수 있습니다.
+- 테스트 시간대: 기본은 운영과 같은 Asia/Seoul 입니다. 앱이 JVM 시간대에 기대지 않는지 확인하려면 `./gradlew test kafkaTest -PtestTimezone=UTC` 로 돌립니다.
 
 ---
 

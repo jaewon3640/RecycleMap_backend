@@ -60,9 +60,10 @@ dependencies {
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+// 앱이 JVM 시간대에 기대지 않는지 확인할 때만 바꾼다: ./gradlew test kafkaTest -PtestTimezone=UTC
 // 테스트 · 실험 JVM 도 운영 이미지(Dockerfile ENTRYPOINT)와 같은 시간대로 돌린다. PC · CI 의 기본 시간대에 결과가 달라지지 않게 한다
 tasks.withType(Test).configureEach {
-	systemProperty 'user.timezone', 'Asia/Seoul'
+	systemProperty 'user.timezone', providers.gradleProperty('testTimezone').getOrElse('Asia/Seoul')
 }
 
 tasks.named('test') {
