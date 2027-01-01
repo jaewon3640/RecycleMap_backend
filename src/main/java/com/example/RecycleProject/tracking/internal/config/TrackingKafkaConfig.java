@@ -12,6 +12,7 @@ import org.springframework.kafka.config.TopicBuilder;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
 import org.springframework.kafka.listener.DefaultErrorHandler;
+import org.springframework.kafka.support.ProducerListener;
 import org.springframework.util.backoff.FixedBackOff;
 
 /**
@@ -41,6 +42,16 @@ class TrackingKafkaConfig {
     @Bean
     NewTopic manifestEventsDeadLetterTopic(KafkaTopics topics) {
         return TopicBuilder.name(topics.manifestEvents() + KafkaTopics.DLT_SUFFIX).partitions(1).replicas(1).build();
+    }
+
+    /**
+     * 기본값(LoggingProducerListener)은 보내지 못한 메시지마다 본문과 함께 ERROR 를 남긴다: 브로커 30초 중단에 1만 건이 넘었고 차량 좌표까지 로그에 남았다.
+     * 실패는 보낸 쪽(수집 · 릴레이 · DLT)이 한 번씩 남기므로 여기서는 아무것도 하지 않는다.
+     */
+    @Bean
+    ProducerListener<Object, Object> quietProducerListener() {
+        return new ProducerListener<>() {
+        };
     }
 
     /** 1초 간격으로 3번 다시 하고, 그래도 안 되면 {토픽}.DLT 로 보낸다. 읽을 수 없는 메시지는 다시 해도 같으므로 바로 보낸다. */
