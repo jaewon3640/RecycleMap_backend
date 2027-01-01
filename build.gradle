@@ -60,6 +60,11 @@ dependencies {
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+// 테스트 · 실험 JVM 도 운영 이미지(Dockerfile ENTRYPOINT)와 같은 시간대로 돌린다. PC · CI 의 기본 시간대에 결과가 달라지지 않게 한다
+tasks.withType(Test).configureEach {
+	systemProperty 'user.timezone', 'Asia/Seoul'
+}
+
 tasks.named('test') {
 	useJUnitPlatform {
 		excludeTags 'benchmark', 'concurrency', 'settlement-experiment', 'mqtt-experiment', 'discrepancy-experiment', 'kafka', 'tracking-experiment'   // 벤치마크 · 실험은 ./gradlew benchmark · concurrency · settlementExperiment · mqttExperiment · discrepancyExperiment · trackingExperiment, 실제 Kafka 테스트는 kafkaTest 로만 (전체 테스트를 느리게 하지 않는다)

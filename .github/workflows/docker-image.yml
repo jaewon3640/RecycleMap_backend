@@ -67,6 +67,7 @@ jobs:
       # 5. Gradle 빌드 (테스트 포함)
       - name: Build with Gradle
         env:
+          JAVA_TOOL_OPTIONS: -Duser.timezone=Asia/Seoul   # 운영 이미지(Dockerfile ENTRYPOINT)와 같은 시간대
           SPRING_DATASOURCE_URL: jdbc:mysql://127.0.0.1:3306/recycle_test?serverTimezone=Asia/Seoul&characterEncoding=UTF-8&rewriteBatchedStatements=true
           SPRING_DATASOURCE_USERNAME: root
           SPRING_DATASOURCE_PASSWORD: root
