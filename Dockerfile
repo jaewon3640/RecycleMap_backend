@@ -35,4 +35,5 @@ COPY --from=builder /app/build/libs/*.jar app.jar
 EXPOSE 8080
 
 # 실행 (컨테이너 환경 변수로 DB 설정 주입)
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# 시간대는 이미지에 고정한다: 베이스 이미지는 UTC 라서, 빼면 JPA 로 저장한 시각이 9시간 밀려 정산 달이 틀린다
+ENTRYPOINT ["java", "-Duser.timezone=Asia/Seoul", "-jar", "app.jar"]
